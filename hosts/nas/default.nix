@@ -56,6 +56,7 @@ in
   # keep the boot menu in step with nixnas.gc.keepGenerations
   boot.loader.systemd-boot.configurationLimit = 5;
   boot.zfs.extraPools = [ "world" ];
+  boot.supportedFilesystems = [ "zfs" ];
 
   # Boot disk is the spare 3 TB Hitachi (sdc); disk layout in hosts/nas/disk.nix.
   boot.initrd.availableKernelModules = [ "xhci_pci" "ahci" "usb_storage" "sd_mod" "nvme" ];
