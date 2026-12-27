@@ -1,0 +1,135 @@
+# nixnas.shares — declarative NFS exports and Samba shares (the TrueNAS
+# "sharing" screens, as data).
+{ config, lib, pkgs, ... }:
+
+let
+  cfg = config.nixnas.shares;
+
+  smbShare =
+    name: sh:
+    {
+      path = sh.path;
+      comment = sh.comment;
+      browseable = lib.boolToString sh.browseable;
+      "read only" = lib.boolToString sh.readOnly;
+      "create mask" = "0664";
+      "directory mask" = "2775";
+      "vfs objects" = "fruit streams_xattr shadow_copy_zfs";
+      "smbd max xattr size" = "2097152";
+      "fruit:resource" = "stream";
+      "fruit:metadata" = "stream";
+    }
+    // lib.optionalAttrs (sh.users != [ ]) {
+      "valid users" = lib.concatStringsSep " " sh.users;
+    }
+    // lib.optionalAttrs sh.timeMachine {
+      "fruit:time machine" = "yes";
+      "fruit:model" = "MacSamba";
+    }
+    // lib.optionalAttrs (sh.timeMachineMaxSize != null && sh.timeMachine) {
+      "fruit:time machine max size" = sh.timeMachineMaxSize;
+      "fruit:posix_rename" = "yes";
+      "fruit:zero_file_id" = "yes";
+      "fruit:encoding" = "native";
+      "streams_xattr:prefix" = "user.";
+      "streams_xattr:store_stream_type" = "no";
+    }
+    // sh.extra;
+
+  sambaGlobal = {
+    workgroup = "WORKGROUP";
+    "server string" = "nixnas";
+    security = "user";
+    "passdb backend" = "tdbsam";
+    "load printers" = "no";
+    printing = "bsd";
+    "log file" = "/var/log/samba/log.%m";
+    "max log size" = "1000";
+    "logging" = "file";
+    "map to guest" = "Never";
+    "ea support" = "yes";
+    "store dos attributes" = "yes";
+    "map archive" = "no";
+    "map hidden" = "no";
+    "map system" = "no";
+    "unix charset" = "UTF-8";
+    "server min protocol" = "SMB2_10";
+    "fruit:model" = "MacSamba";
+  };
+in
+{
+  options.nixnas.shares = {
+    nfs = lib.mkOption {
+      default = { };
+      description = ''
+        NFS exports in `services.nfs.server.exports` shape:
+        `{ "/mnt/world/media" = { "192.168.42.10" = [ "rw" "no_subtree_check" ]; }; }`.
+        NFSv4-only server; no rpcbind/mountd exposure is needed for v4 clients.
+      '';
+      type = lib.types.attrsOf (lib.types.attrsOf (lib.types.listOf lib.types.str));
+    };
+
+    smb = lib.mkOption {
+      default = { };
+      description = "Samba shares keyed by share name.";
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            path = lib.mkOption { type = lib.types.str; };
+            comment = lib.mkOption {
+              type = lib.types.str;
+              default = "";
+            };
+            users = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+            };
+            readOnly = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+            };
+            browseable = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+            };
+            timeMachine = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+            };
+            timeMachineMaxSize = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Optional fruit:time machine max size cap. null = uncapped (TrueNAS default).";
+            };
+            extra = lib.mkOption {
+              type = lib.types.attrsOf lib.types.str;
+              default = { };
+            };
+          };
+        }
+      );
+    };
+  };
+
+  config = {
+    services.nfs.server = lib.mkIf (cfg.nfs != { }) {
+      enable = true;
+      exports = cfg.nfs;
+      createMountPoints = true;
+    };
+
+    services.samba = lib.mkIf (cfg.smb != { }) {
+      enable = true;
+      # Share passwords are set by the operator on the host with
+      # `smbpasswd -a andrew` (never in Nix/Git).
+      settings = {
+        global = sambaGlobal;
+      }
+      // lib.mapAttrs smbShare cfg.smb;
+    };
+
+    networking.firewall.allowedTCPPorts =
+      lib.optional (cfg.nfs != { }) 2049
+      ++ lib.optional (cfg.smb != { }) 445;
+  };
+}

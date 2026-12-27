@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build nas toplevel (x86_64-linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@v3
+
+      - name: Evaluate
+        run: nix eval --raw .#nixosConfigurations.nas.config.system.build.toplevel.drvPath > /tmp/drv
+
+      - name: Check warnings/assertions
+        run: |
+          nix eval --json .#nixosConfigurations.nas.config.warnings | tee /tmp/warnings
+          nix eval --json .#nixosConfigurations.nas.config.assertions \
+            --apply 'a: map (x: x.message) (builtins.filter (x: !x.assertion) a)' | tee /tmp/assertions
+
+      - name: Build system closure
+        run: nix build --no-link --print-build-logs .#nixosConfigurations.nas.config.system.build.toplevel
+
+      - name: Flake checks
+        run: nix flake check --no-build
+
+      - name: Format check
+        run: nix fmt -- --check .
