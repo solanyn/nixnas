@@ -1,6 +1,11 @@
 # nixnas.apps.envoy — Envoy as the NAS HTTPS reverse proxy (no Traefik).
 # Certificates via NixOS security.acme DNS-01 (Cloudflare token from opnix).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.apps.envoy;
@@ -38,7 +43,8 @@ let
   };
 
   hcm = host: {
-    "@type" = "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager";
+    "@type" =
+      "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager";
     stat_prefix = "https_${cname host}";
     codec_type = "AUTO";
     route_config = {
@@ -106,7 +112,8 @@ let
           {
             name = "envoy.filters.network.http_connection_manager";
             typed_config = {
-              "@type" = "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager";
+              "@type" =
+                "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager";
               stat_prefix = "http_redirect";
               codec_type = "AUTO";
               route_config = {

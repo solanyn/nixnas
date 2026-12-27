@@ -17,7 +17,7 @@ run = "nix build --print-out-paths .#nixosConfigurations.installer.config.system
 run = "mise run build && mise run build:installer"
 
 [tasks.fmt]
-run = "nix shell nixpkgs#nixfmt -c nixfmt $(git ls-files '*.nix')"
+run = "nix shell nixpkgs#nixfmt -c nixfmt --strict $(git ls-files '*.nix')"
 
 [tasks."fmt:check"]
 run = "nix shell nixpkgs#nixfmt -c nixfmt --check --strict $(git ls-files '*.nix')"

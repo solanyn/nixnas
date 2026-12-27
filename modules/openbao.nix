@@ -1,9 +1,14 @@
 # nixnas.openbao — OpenBao (native NixOS service) on the appliance.
 #
-# Backups: a timer takes a Raft snapshot, seals it with age and drops it in a
-# dataset (BACKUP_DIR). A normal nixnas.backup job (rclone sync) then ships
-# that dataset's contents offsite. No Doco-CD, no container, no tailnet IPs.
-{ config, lib, pkgs, ... }:
+# Backups: a timer takes a Raft snapshot, seals it with age and drops it in
+# BACKUP_DIR on the root disk. A normal nixnas.backup job (rclone sync) then
+# ships that directory offsite. No Doco-CD, no container, no tailnet IPs.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.openbao;
@@ -30,12 +35,12 @@ in
 
     dataDir = lib.mkOption {
       type = lib.types.str;
-      default = "/mnt/world/openbao/data";
+      default = "/var/lib/openbao/data";
     };
 
     backupDir = lib.mkOption {
       type = lib.types.str;
-      default = "/mnt/world/openbao-backups";
+      default = "/var/lib/nixnas/openbao-backups";
     };
 
     envFile = lib.mkOption {
@@ -105,9 +110,37 @@ in
       };
     };
 
-    systemd.services.openbao = {
-      after = [ "nixnas-datasets.service" ];
+    systemd.services.nixnas-openbao-import = {
+      description = "Seed OpenBao Raft data from the legacy TrueNAS path";
+      wantedBy = [ "multi-user.target" ];
+      before = [ "openbao.service" ];
       requires = [ "nixnas-datasets.service" ];
+      path = [ pkgs.coreutils ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      script = ''
+        set -eu
+        old=/mnt/world/doco-cd/openbao/data
+        if [ ! -e "${cfg.dataDir}/raft/raft.db" ] && [ -f "$old/raft/raft.db" ]; then
+          install -d -m 0700 -o openbao -g openbao "${cfg.dataDir}"
+          cp -a "$old/." "${cfg.dataDir}/"
+          chown -R openbao:openbao "${cfg.dataDir}"
+          echo "Imported OpenBao Raft data from $old"
+        fi
+      '';
+    };
+
+    systemd.services.openbao = {
+      after = [
+        "nixnas-datasets.service"
+        "nixnas-openbao-import.service"
+      ];
+      requires = [
+        "nixnas-datasets.service"
+        "nixnas-openbao-import.service"
+      ];
       serviceConfig = {
         DynamicUser = lib.mkForce false;
         EnvironmentFile = cfg.envFile;

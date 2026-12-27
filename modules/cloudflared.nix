@@ -1,7 +1,12 @@
 # nixnas.apps.cloudflareTunnel — Cloudflare Tunnel (cloudflared) for NAS
 # hostnames, so the public path is client -> Cloudflare -> cloudflared on the
 # NAS -> 127.0.0.1:<service>. No VPS edge, no cluster Envoy, no port forward.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.apps.cloudflareTunnel;

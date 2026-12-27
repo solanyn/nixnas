@@ -7,7 +7,12 @@
 #   m = monthly (<YYYYMM>, taken on the 1st at 00:00)
 #
 # A count of 0 disables that frequency for the dataset.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.snapshots;

@@ -1,9 +1,9 @@
-# nixnas boot disk layout (disko) — spare 3 TB Hitachi HDD (sdc).
-# world (sda) is untouched; only this disk is partitioned/formatted.
+# nixnas boot disk layout (disko) — 447 GB Crucial SSD (sdb), replacing TrueNAS.
+# world (sda) is untouched; only this SSD is partitioned/formatted.
 { ... }: {
   disko.devices.disk.boot = {
     type = "disk";
-    device = "/dev/disk/by-id/ata-Hitachi_HDS5C3030BLE630_MCE9215Q0AM6ZW";
+    device = "/dev/disk/by-id/ata-CT480BX500SSD1_1906E172F4F1";
     content = {
       type = "gpt";
       partitions = {

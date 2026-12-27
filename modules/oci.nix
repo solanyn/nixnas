@@ -8,25 +8,29 @@
 #     envFile = "/run/nixnas/foo.env";   # runtime secrets, never the store
 #     user = "1000:1000";
 #   };
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.oci;
 
-  mkContainer = name: c:
-    {
-      image = c.image;
-      ports = c.ports;
-      volumes = c.volumes;
-      environment = c.environment;
-      cmd = c.cmd;
-      labels = c.labels;
-      autoStart = c.autoStart;
-      extraOptions =
-        lib.optional (c.envFile != null) "--env-file=${c.envFile}"
-        ++ lib.optional (c.user != null) "--user=${c.user}"
-        ++ c.extraOptions;
-    };
+  mkContainer = name: c: {
+    image = c.image;
+    ports = c.ports;
+    volumes = c.volumes;
+    environment = c.environment;
+    cmd = c.cmd;
+    labels = c.labels;
+    autoStart = c.autoStart;
+    extraOptions =
+      lib.optional (c.envFile != null) "--env-file=${c.envFile}"
+      ++ lib.optional (c.user != null) "--user=${c.user}"
+      ++ c.extraOptions;
+  };
 in
 {
   options.nixnas.oci.containers = lib.mkOption {

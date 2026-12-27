@@ -91,11 +91,13 @@ in
       image = "ghcr.io/project-zot/zot-linux-amd64:v2.1.24";
       ports = [ "5000:5000" ];
       volumes = [
-        "/mnt/world/doco-cd/zot:/var/lib/registry"
+        "/var/lib/zot:/var/lib/registry"
         "/etc/nixnas/zot.json:/etc/zot/config.json:ro"
       ];
       extraOptions = [ "--user=1000:1000" ];
     };
+
+    systemd.tmpfiles.rules = lib.mkIf cfg.zot.enable [ "d /var/lib/zot 0755 1000 1000 -" ];
 
     systemd.services.podman-zot = lib.mkIf cfg.zot.enable {
       requires = [ "nixnas-datasets.service" ];

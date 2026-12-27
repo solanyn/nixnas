@@ -2,7 +2,12 @@
 # No timestamps, no "30 days": after each switch/rebuild schedule we prune the
 # system profile to N generations and garbage-collect unreachable store paths,
 # so old nixpkgs closures (from different nixos-* states) don't pile up.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.gc;

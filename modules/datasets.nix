@@ -7,7 +7,12 @@
 #                      existing dataset's ACL type, recordsize, etc.).
 #
 # Datasets are never destroyed, renamed or re-mounted by this module.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.datasets;
