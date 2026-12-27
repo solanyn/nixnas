@@ -8,6 +8,7 @@
     ./openbao.nix
     ./secrets.nix
     ./versitygw.nix
+    ./oci.nix
     ./apps.nix
     ./envoy.nix
     ./maintenance.nix

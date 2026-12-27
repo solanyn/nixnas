@@ -1,0 +1,45 @@
+# nixnas — operator tasks (run from the Mac mini / a checkout with nix + ssh).
+
+# Evaluate the NAS system drvPath without building (fast sanity check).
+[tasks.eval]
+run = "nix eval --raw .#nixosConfigurations.nas.config.system.build.toplevel.drvPath"
+
+[tasks.check]
+run = "nix flake check --no-build"
+
+[tasks.build]
+run = "nix build --no-link .#nixosConfigurations.nas.config.system.build.toplevel"
+
+[tasks.fmt]
+run = "nix fmt"
+
+[tasks.deploy]
+description = "Switch the NAS to this checkout over SSH (nixos-rebuild --target-host)"
+run = "nixos-rebuild switch --flake .#nas --target-host andrew@nas.internal --use-remote-sudo"
+
+# --- on-NAS operations via nixnas-ctl -------------------------------------
+[tasks."dataset:add"]
+description = "Create a ZFS dataset on the NAS and print the manifest snippet to commit"
+usage = 'arg "<dataset>"'
+run = "ssh andrew@nas.internal -- sudo nixnas-ctl dataset add $usage_dataset"
+
+[tasks."dataset:list"]
+run = "ssh andrew@nas.internal -- sudo nixnas-ctl dataset list"
+
+[tasks."bucket:add"]
+description = "Ensure a VersityGW bucket directory exists on the NAS and print the manifest entry"
+usage = 'arg "<bucket>"'
+run = "ssh andrew@nas.internal -- sudo nixnas-ctl bucket add $usage_bucket"
+
+[tasks."bucket:list"]
+run = "ssh andrew@nas.internal -- sudo nixnas-ctl bucket list"
+
+# --- containers -----------------------------------------------------------
+[tasks."container:ps"]
+description = "List OCI (podman) containers running on the NAS"
+run = "ssh andrew@nas.internal -- sudo podman ps"
+
+[tasks."container:logs"]
+description = "Show recent logs of one container"
+usage = 'arg "<name>"'
+run = "ssh andrew@nas.internal -- sudo podman logs --tail 100 $usage_name"
