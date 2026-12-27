@@ -54,5 +54,8 @@ jobs:
       - name: Flake checks
         run: mise run check
 
+      - name: Format
+        run: mise run fmt
+
       - name: Format check
-        run: nix fmt -- --check .
+        run: mise run fmt:check

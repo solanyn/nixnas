@@ -1,6 +1,11 @@
 # nixnas.apps — the application plane: native NixOS modules where nixpkgs has
 # them, pinned OCI container units where it does not (zot).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.apps;
@@ -59,12 +64,8 @@ in
     };
 
     # ---- Prometheus exporters -------------------------------------------
-    services.prometheus.exporters.node = lib.mkIf cfg.exporters.enable {
-      enable = true;
-    };
-    services.prometheus.exporters.smartctl = lib.mkIf cfg.exporters.enable {
-      enable = true;
-    };
+    services.prometheus.exporters.node = lib.mkIf cfg.exporters.enable { enable = true; };
+    services.prometheus.exporters.smartctl = lib.mkIf cfg.exporters.enable { enable = true; };
     # ---- Zot -------------------------------------------------------------
     environment.etc."nixnas/zot.json".text = lib.mkIf cfg.zot.enable (
       builtins.toJSON {

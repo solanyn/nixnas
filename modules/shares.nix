@@ -1,6 +1,11 @@
 # nixnas.shares — declarative NFS exports and Samba shares (the TrueNAS
 # "sharing" screens, as data).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.shares;
@@ -19,9 +24,7 @@ let
       "fruit:resource" = "stream";
       "fruit:metadata" = "stream";
     }
-    // lib.optionalAttrs (sh.users != [ ]) {
-      "valid users" = lib.concatStringsSep " " sh.users;
-    }
+    // lib.optionalAttrs (sh.users != [ ]) { "valid users" = lib.concatStringsSep " " sh.users; }
     // lib.optionalAttrs sh.timeMachine {
       "fruit:time machine" = "yes";
       "fruit:model" = "MacSamba";
@@ -129,7 +132,6 @@ in
     };
 
     networking.firewall.allowedTCPPorts =
-      lib.optional (cfg.nfs != { }) 2049
-      ++ lib.optional (cfg.smb != { }) 445;
+      lib.optional (cfg.nfs != { }) 2049 ++ lib.optional (cfg.smb != { }) 445;
   };
 }
