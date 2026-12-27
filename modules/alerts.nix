@@ -53,7 +53,7 @@ in
         "envoy"
         "nfs-server"
         "samba-smbd"
-        "podman-versitygw"
+        "versitygw"
         "podman-zot"
       ];
       description = "Units whose failure triggers a Pushover alert.";

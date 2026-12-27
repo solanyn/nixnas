@@ -1,5 +1,5 @@
-# nixnas.versitygw — VersityGW S3 gateway as a pinned OCI container unit
-# plus the bucket directory manifest (no Compose, no docker socket controller).
+# nixnas.versitygw — VersityGW S3 gateway as a native NixOS systemd service
+# (pkgs.versitygw, v1.12.0 in nixpkgs 26.11 matches the pinned container image).
 { config, lib, pkgs, ... }:
 
 let
@@ -9,10 +9,10 @@ in
   options.nixnas.versitygw = {
     enable = lib.mkEnableOption "VersityGW S3 gateway";
 
-    image = lib.mkOption {
-      type = lib.types.str;
-      default = "ghcr.io/versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158";
-      description = "Pinned image reference. Update deliberately: the POSIX layout is a data-compatibility boundary.";
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.versitygw;
+      description = "VersityGW binary (nixpkgs package; pin nixpkgs to pin the version).";
     };
 
     dataDir = lib.mkOption {
@@ -46,7 +46,7 @@ in
     buckets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Bucket directories to ensure under dataDir. Add new buckets here (or with `nixnas-ctl bucket add`).";
+      description = "Bucket directories to ensure under dataDir (nixnas-ctl bucket add).";
     };
 
     webuiS3Url = lib.mkOption {
@@ -60,44 +60,41 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    virtualisation.oci-containers.backend = "podman";
+    # The gateway runs as the data owner (andrew:homelab = 1000:1000) so the
+    # existing POSIX layout under world/versitygw needs no ownership changes.
 
-    virtualisation.oci-containers.containers.versitygw = {
-      image = cfg.image;
-      ports = [
-        "9000:9000"
-        "9001:9001"
-        "9002:9002"
-      ];
-      volumes = [
-        "${cfg.dataDir}:/mnt/data"
-        "${cfg.iamDir}:/mnt/iam"
-        "${cfg.versioningDir}:/mnt/versioning"
-      ];
+    systemd.services.versitygw = {
+      description = "VersityGW S3 gateway";
+      wantedBy = [ "multi-user.target" ];
+      requires = [ "nixnas-datasets.service" ];
+      after = [ "nixnas-datasets.service" "network-online.target" ];
       environment = {
-        VGW_PORT = ":9000";
-        VGW_IAM_DIR = "/mnt/iam";
-        VGW_VERSIONING_DIR = "/mnt/versioning";
-        VGW_BACKEND = "posix";
-        VGW_BACKEND_ARGS = "/mnt/data";
-        VGW_ADMIN_PORT = ":9001";
-        VGW_WEBUI_PORT = ":9002";
+        VGW_METRICS_STATSD_SERVERS = "127.0.0.1:9125";
         VGW_WEBUI_GATEWAYS = cfg.webuiS3Url;
         VGW_WEBUI_ADMIN_GATEWAYS = cfg.webuiAdminUrl;
-        # StatsD metrics -> statsd_exporter container (same podman network).
-        VGW_METRICS_STATSD_SERVERS = "statsd-exporter:9125";
         TZ = "Australia/Sydney";
       };
-      # Secrets are supplied from a root-owned runtime file, not the Nix store.
-      extraOptions = [
-        "--env-file=${cfg.envFile}"
-        "--user=${toString cfg.uid}:${toString cfg.gid}"
-      ];
-    };
-
-    systemd.services.podman-versitygw = {
-      requires = [ "nixnas-datasets.service" ];
-      after = [ "nixnas-datasets.service" ];
+      serviceConfig = {
+        Type = "simple";
+        User = "andrew";
+        Group = "homelab";
+        EnvironmentFile = cfg.envFile;
+        ExecStart = lib.escapeShellArgs [
+          (lib.getExe cfg.package)
+          "--port" ":9000"
+          "--admin-port" ":9001"
+          "--iam-dir" cfg.iamDir
+          "--webui-port" ":9002"
+          "--webui-gateways" cfg.webuiS3Url
+          "--webui-admin-gateways" cfg.webuiAdminUrl
+          "posix"
+          "--versioning-dir" cfg.versioningDir
+          cfg.dataDir
+        ];
+        Restart = "on-failure";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+      };
     };
 
     systemd.tmpfiles.rules = map (

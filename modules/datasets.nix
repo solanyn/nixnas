@@ -68,7 +68,7 @@ in
       before = [
         "nfs-server.service"
         "samba-smbd.service"
-        "podman-versitygw.service"
+        "versitygw.service"
       ];
       serviceConfig = {
         Type = "oneshot";

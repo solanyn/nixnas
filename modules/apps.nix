@@ -101,14 +101,14 @@ in
       after = [ "nixnas-datasets.service" ];
     };
 
-    # StatsD -> Prometheus bridge: versitygw (podman network name) and Envoy
-    # (loopback 127.0.0.1:9125) both push StatsD here; scrape :9102/metrics.
-    virtualisation.oci-containers.containers.statsd-exporter = lib.mkIf cfg.exporters.enable {
-      image = "ghcr.io/prometheus/statsd-exporter:v0.31.0";
-      ports = [
-        "9102:9102"
-        "127.0.0.1:9125:9125/udp"
-        "127.0.0.1:9125:9125/tcp"
+    # StatsD -> Prometheus bridge (native prometheus-statsd-exporter):
+    # versitygw and Envoy (both loopback 127.0.0.1:9125) push StatsD here;
+    # the cluster scrapes :9102/metrics.
+    services.prometheus.exporters.statsd = lib.mkIf cfg.exporters.enable {
+      enable = true;
+      extraFlags = [
+        "--statsd.listen-udp=127.0.0.1:9125"
+        "--statsd.listen-tcp=127.0.0.1:9125"
       ];
     };
 
