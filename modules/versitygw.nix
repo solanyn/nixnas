@@ -66,6 +66,7 @@ in
     systemd.services.versitygw = {
       description = "VersityGW S3 gateway";
       wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
       requires = [ "nixnas-datasets.service" ];
       after = [ "nixnas-datasets.service" "network-online.target" ];
       environment = {
