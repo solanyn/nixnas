@@ -15,22 +15,22 @@ in
       enable = true;
       secrets = {
         openbaoStaticSealKey = {
-          reference = "op://kubernetes/openbao/OPENBAO_STATIC_SEAL_KEY";
+          reference = "op://nas/openbao/OPENBAO_STATIC_SEAL_KEY";
           path = "nixnas/openbao-seal";
           services = [ "nixnas-secrets-env" ];
         };
         cloudflareDnsToken = {
-          reference = "op://kubernetes/cloudflare/CLOUDFLARE_DNS_TOKEN";
+          reference = "op://nas/cloudflare/CLOUDFLARE_DNS_TOKEN";
           path = "nixnas/cloudflare-dns";
           services = [ "nixnas-secrets-env" ];
         };
         versitygwRootAccessKey = {
-          reference = "op://kubernetes/versitygw/VERSITYGW_ROOT_ACCESS_KEY";
+          reference = "op://nas/versitygw/VERSITYGW_ROOT_ACCESS_KEY";
           path = "nixnas/versitygw-access";
           services = [ "nixnas-secrets-env" ];
         };
         versitygwRootSecretKey = {
-          reference = "op://kubernetes/versitygw/VERSITYGW_ROOT_SECRET_KEY";
+          reference = "op://nas/versitygw/VERSITYGW_ROOT_SECRET_KEY";
           path = "nixnas/versitygw-secret";
           services = [ "nixnas-secrets-env" ];
         };

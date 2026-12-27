@@ -34,9 +34,20 @@ Both act immediately and print the exact snippet to commit into
 
 ## Runtime secrets (not in the store)
 
+Source: 1Password vault **`nas`** via opnix (`op://nas/<item>/<FIELD>`), token set
+once on the host with `sudo opnix token set`. The vault holds only what the
+appliance needs — never cluster material.
+
+| 1Password | Field | Materialised as |
+|---|---|---|
+| `openbao` | `OPENBAO_STATIC_SEAL_KEY` | `/run/nixnas/openbao.env` |
+| `cloudflare` | `CLOUDFLARE_DNS_TOKEN` | `/run/nixnas/acme.env` (`CF_DNS_API_TOKEN`, lego DNS-01) |
+| `versitygw` | `VERSITYGW_ROOT_ACCESS_KEY`, `VERSITYGW_ROOT_SECRET_KEY` | `/run/nixnas/versitygw.env` |
+
+Still to wire: `cloudflared` tunnel credentials JSON, Pushover app token + user
+key, rclone.conf (R2/B2), OpenBao backup AppRole secret-id, Tailscale auth key.
+
 - `/run/nixnas/rclone.conf` — rclone remote config for the R2 mirrors
-- `/run/nixnas/versitygw.env` — `ROOT_ACCESS_KEY` / `ROOT_SECRET_KEY`
-- `/run/nixnas/traefik.env` — `CF_DNS_API_TOKEN`
 - `/etc/ssh/ssh_ca_user.pub` — SSH CA public key for user certificates
 
 SMB passwords are set on the host with `smbpasswd -a andrew` (never in Git).
