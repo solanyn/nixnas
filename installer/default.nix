@@ -35,11 +35,24 @@
   environment.etc."nixnas-src".source = ../.;
   environment.systemPackages = [
     diskoPkg
+    pkgs.util-linux
+    pkgs.e2fsprogs
+    pkgs.dosfstools
+    pkgs.parted
     (pkgs.writeShellScriptBin "nixnas-install" ''
       set -euo pipefail
-      echo "== available disks =="
+      if [ ! -d /sys/firmware/efi ]; then
+        echo "ERROR: not booted in UEFI mode — systemd-boot needs EFI. Reboot the USB via the UEFI boot entry." >&2
+        exit 1
+      fi
+      echo "== disks (verify the target is the 3 TB Hitachi, NOT the TrueNAS SSD) =="
       lsblk -d -o NAME,SIZE,MODEL,SERIAL
-      echo "== running disko (wipes the Hitachi boot disk only) =="
+      lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS | sed -n '1,40p'
+      echo
+      echo "disko will WIPE the disk named in disko.devices.disk (hosts/nas)."
+      read -r -p "type WIPE to continue: " ans
+      [ "$ans" = "WIPE" ] || { echo "aborted"; exit 1; }
+      echo "== running disko =="
       disko --mode disko --flake /etc/nixnas-src#nas
       echo "== installing =="
       nixos-install --flake /etc/nixnas-src#nas --no-root-password
