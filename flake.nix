@@ -36,6 +36,19 @@
         ];
       };
 
+      # Bootable installer ISO: SSH + embedded flake + prebuilt target closure.
+      nixosConfigurations.installer = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = {
+          nasToplevel = self.nixosConfigurations.nas.config.system.build.toplevel;
+          diskoPkg = disko.packages.x86_64-linux.disko;
+        };
+        modules = [
+          "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
+          ./installer
+        ];
+      };
+
       packages = forAllSystems (pkgs: {
         nixnas-ctl = pkgs.callPackage ./packages/nixnas-ctl.nix { };
       });
