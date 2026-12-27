@@ -2,7 +2,7 @@
 { config, lib, pkgs, nasToplevel, diskoPkg, ... }:
 {
   networking.hostName = "nixnas-installer";
-  networking.useDHCP = true;
+  # NetworkManager comes from the minimal ISO profile and does DHCP itself.
 
   # Same admin key as the target host, so the installer is reachable over SSH
   # the moment DHCP hands out an address (no passwd / sshd dance on the console).
