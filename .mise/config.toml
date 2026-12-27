@@ -11,7 +11,7 @@ run = "nix flake check --no-build"
 run = "nix build --no-link .#nixosConfigurations.nas.config.system.build.toplevel"
 
 [tasks."build:installer"]
-run = "nix build --no-link --print-out-paths .#nixosConfigurations.installer.config.system.build.isoImage"
+run = "nix build --print-out-paths .#nixosConfigurations.installer.config.system.build.isoImage"
 
 [tasks."ci:build"]
 run = "mise run build && mise run build:installer"
