@@ -1,5 +1,5 @@
 # nixnas installer live ISO — boot, SSH in from the Mac mini, run `nixnas-install`.
-{ config, lib, pkgs, nasToplevel, diskoPkg, ... }:
+{ config, lib, pkgs, nasToplevel, diskoPkg, flakeInputs, ... }:
 {
   networking.hostName = "nixnas-installer";
   # NetworkManager comes from the minimal ISO profile and does DHCP itself.
@@ -39,6 +39,9 @@
     pkgs.e2fsprogs
     pkgs.dosfstools
     pkgs.parted
+    pkgs.curl
+    pkgs.iputils
+    pkgs.tcpdump
     (pkgs.writeShellScriptBin "nixnas-install" ''
       set -euo pipefail
       if [ ! -d /sys/firmware/efi ]; then
@@ -50,16 +53,38 @@
       lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS | sed -n '1,40p'
       echo
       echo "disko will WIPE the disk named in disko.devices.disk (hosts/nas)."
-      read -r -p "type WIPE to continue: " ans
-      [ "$ans" = "WIPE" ] || { echo "aborted"; exit 1; }
+      if grep -q 'nixnas.auto=1' /proc/cmdline; then
+        echo "nixnas.auto=1 on kernel cmdline — skipping confirmation"
+      else
+        read -r -p "type WIPE to continue: " ans
+        [ "$ans" = "WIPE" ] || { echo "aborted"; exit 1; }
+      fi
       echo "== running disko =="
       disko --mode disko --flake /etc/nixnas-src#nas
       echo "== installing =="
       nixos-install --flake /etc/nixnas-src#nas --no-root-password
+      # Optional: seed the target's opnix token so the first boot fetches the
+      # nas-vault secrets without a console trip. Typed, never stored on the USB.
+      opt=""
+      if [ -t 0 ]; then
+        read -r -s -p "paste opnix service-account token (Enter to skip): " opt; echo
+        if [ -n "$opt" ]; then
+          printf '%s' "$opt" > /mnt/etc/opnix-token
+          chmod 600 /mnt/etc/opnix-token
+          echo "opnix token written to target /etc/opnix-token"
+        fi
+        opt=""
+      fi
       echo "done — remove the USB and reboot into nixnas"
     '')
   ];
-  isoImage.storeContents = [ nasToplevel ];
+  environment.etc."motd".text = ''
+    nixnas installer ISO
+      ssh root@<dhcp-ip>   (key-only; console autologin is nixos/root)
+      nixnas-install       disko + nixos-install from the embedded flake
+  '';
+
+  isoImage.storeContents = [ nasToplevel ] ++ flakeInputs;
 
   system.stateVersion = "26.11";
 }

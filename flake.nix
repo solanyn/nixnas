@@ -42,6 +42,14 @@
         specialArgs = {
           nasToplevel = self.nixosConfigurations.nas.config.system.build.toplevel;
           diskoPkg = disko.packages.x86_64-linux.disko;
+          # flake input sources baked into the ISO so `nixos-install --flake`
+          # can evaluate without hitting the network
+          flakeInputs = map (i: i.outPath) [
+            nixpkgs
+            determinate
+            opnix
+            disko
+          ];
         };
         modules = [
           "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
