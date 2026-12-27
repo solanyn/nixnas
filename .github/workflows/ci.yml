@@ -17,7 +17,7 @@ jobs:
   build:
     name: build nas toplevel (x86_64-linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
@@ -34,10 +34,20 @@ jobs:
             --apply 'a: map (x: x.message) (builtins.filter (x: !x.assertion) a)' | tee /tmp/assertions
 
       - name: Build system closure
-        run: nix build --no-link --print-build-logs .#nixosConfigurations.nas.config.system.build.toplevel
+        run: mise run build
+
+      - name: Build installer ISO
+        run: mise run build:installer
+
+      - name: Upload installer ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: nixnas-installer-iso
+          path: result/iso/*.iso
+          if-no-files-found: error
 
       - name: Flake checks
-        run: nix flake check --no-build
+        run: mise run check
 
       - name: Format check
         run: nix fmt -- --check .
