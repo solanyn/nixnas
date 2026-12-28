@@ -255,6 +255,7 @@ in
   ### Shares ##############################################################
 
   nixnas.shares = {
+    smbPasswords = true;
     nfs = {
       "/mnt/world/media" = nfsExportSquashAll;
       "/mnt/world/TimeMachine" = nfsExportSquashRoot;
