@@ -201,15 +201,6 @@ in
         mountpoint = "/mnt/world/photos";
       };
     };
-    "world/kopiur" = {
-      create = false;
-      properties = zprops {
-        acltype = "nfsv4";
-        aclmode = "passthrough";
-        aclinherit = "passthrough";
-        mountpoint = "/mnt/world/kopiur";
-      };
-    };
     "world/versitygw" = {
       create = false;
       properties = zprops {
@@ -262,7 +253,6 @@ in
       "/mnt/world/kubernetes" = nfsExport;
       "/mnt/world/photos" = nfsExport;
       "/mnt/world/lake" = nfsExport;
-      "/mnt/world/kopiur" = nfsExport;
       "/mnt/world/versitygw" = nfsExport;
       "/mnt/world/backups" = nfsExport;
       "/mnt/world/opencloud" = nfsExport;
