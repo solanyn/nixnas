@@ -393,6 +393,10 @@ in
 
   nixnas.apps = {
     envoy.enable = true;
+    envoy.vhosts."bao.goyangi.io" = {
+      upstreamAddr = "192.168.42.9";
+      upstreamPort = 8200;
+    };
     tailscale.enable = true;
     fluentBit.enable = true;
     exporters.enable = true;

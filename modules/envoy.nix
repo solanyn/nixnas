@@ -170,6 +170,13 @@ let
             address = "0.0.0.0";
             port_value = 443;
           };
+          listener_filters = [
+            {
+              name = "envoy.filters.listener.tls_inspector";
+              typed_config."@type" =
+                "type.googleapis.com/envoy.extensions.filters.listener.tls_inspector.v3.TlsInspector";
+            }
+          ];
           filter_chains = map filterChain (lib.attrNames hosts);
         }
         redirectListener
@@ -223,6 +230,7 @@ in
       wantedBy = [ "multi-user.target" ];
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
+      restartTriggers = [ config.environment.etc."nixnas/envoy.yaml".source ];
       serviceConfig = {
         ExecStart = "${pkgs.envoy}/bin/envoy -c /etc/nixnas/envoy.yaml --log-level info";
         User = "envoy";
@@ -238,6 +246,9 @@ in
       defaults.email = cfg.acmeEmail;
       certs = lib.genAttrs (lib.attrNames cfg.vhosts) (host: {
         dnsProvider = "cloudflare";
+        # The LAN resolver returns an internal CNAME for goyangi.io, which
+        # breaks lego's SOA-based zone discovery; use a public resolver here.
+        dnsResolver = "1.1.1.1:53";
         environmentFile = "/run/nixnas/acme.env";
         group = "envoy";
         reloadServices = [ "envoy.service" ];
