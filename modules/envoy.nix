@@ -140,6 +140,10 @@ let
   };
 
   envoyConfig = {
+    # The nixpkgs Envoy build does not embed a valid compiled GIT SHA; setting
+    # a positive override makes Envoy use this value for server.version instead
+    # of failing startup on the revision check.
+    stats_server_version_override = 1;
     admin.address.socket_address = {
       address = "127.0.0.1";
       port_value = 9901;

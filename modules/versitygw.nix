@@ -96,7 +96,7 @@ in
           ":9001"
           "--iam-dir"
           cfg.iamDir
-          "--webui-port"
+          "--webui"
           ":9002"
           "--webui-gateways"
           cfg.webuiS3Url

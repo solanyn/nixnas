@@ -72,10 +72,9 @@ in
         distSpecVersion = "1.1";
         storage.rootDirectory = "/var/lib/registry";
         # Zot garbage collection: prune unreferenced blobs (every 24h, 1h grace).
-        storage.gc = {
-          delay = "1h";
-          interval = "24h";
-        };
+        storage.gc = true;
+        storage.gcDelay = "1h";
+        storage.gcInterval = "24h";
         http = {
           address = "0.0.0.0";
           port = "5000";

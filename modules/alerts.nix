@@ -14,6 +14,7 @@ let
   alertBin = pkgs.writeShellApplication {
     name = "nixnas-alert";
     runtimeInputs = [
+      pkgs.bash
       pkgs.curl
       pkgs.coreutils
     ];
@@ -24,6 +25,7 @@ let
     name = "nixnas-health";
     runtimeInputs = [
       alertBin
+      pkgs.bash
       pkgs.zfs
       pkgs.smartmontools
       pkgs.systemd
