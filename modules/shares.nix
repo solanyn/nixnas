@@ -9,6 +9,13 @@
 
 let
   cfg = config.nixnas.shares;
+  sp = config.services.onepassword-secrets.secretPaths;
+  smbUsers = lib.unique (lib.concatLists (lib.mapAttrsToList (_: sh: sh.users) cfg.smb));
+  smbSecret =
+    user:
+    "smb"
+    + lib.toUpper (builtins.substring 0 1 user)
+    + builtins.substring 1 (builtins.stringLength user) user;
 
   smbShare =
     name: sh:
@@ -112,6 +119,12 @@ in
         }
       );
     };
+
+    smbPasswords = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Set Samba passwords from op://nas/smb/<USER>_PASSWORD at boot.";
+    };
   };
 
   config = {
@@ -119,6 +132,38 @@ in
       enable = true;
       exports = cfg.nfs;
       createMountPoints = true;
+    };
+
+    services.onepassword-secrets.secrets = lib.mkIf (cfg.smb != { } && cfg.smbPasswords) (
+      lib.listToAttrs (
+        map (user: {
+          name = smbSecret user;
+          value = {
+            reference = "op://nas/smb/${lib.toUpper user}_PASSWORD";
+            path = "nixnas/smb-${user}";
+            services = [ "nixnas-samba-users" ];
+          };
+        }) smbUsers
+      )
+    );
+
+    systemd.services.nixnas-samba-users = lib.mkIf (cfg.smb != { } && cfg.smbPasswords) {
+      description = "Set Samba account passwords from opnix secrets";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "opnix-secrets.service" ];
+      requires = [ "opnix-secrets.service" ];
+      before = [ "samba-smbd.service" ];
+      script = ''
+        set -euo pipefail
+        ${lib.concatMapStrings (user: ''
+          printf '%s\n%s\n' "$(cat ${sp.${smbSecret user}})" "$(cat ${sp.${smbSecret user}})" | ${pkgs.samba}/bin/smbpasswd -s -a ${lib.escapeShellArg user}
+        '') smbUsers}
+      '';
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        UMask = "0077";
+      };
     };
 
     services.samba = lib.mkIf (cfg.smb != { }) {
