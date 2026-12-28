@@ -17,8 +17,10 @@ in
 
     credentialsFile = lib.mkOption {
       type = lib.types.str;
-      default = "/run/nixnas/cloudflared-credentials.json";
-      description = "Tunnel credentials JSON (runtime file; from 1Password/opnix).";
+      default =
+        config.services.onepassword-secrets.secretPaths.cloudflareTunnelToken
+          or "/run/nixnas/cloudflared-credentials.json";
+      description = "Tunnel token file (runtime file; from 1Password/opnix).";
     };
 
     ingress = lib.mkOption {
@@ -43,5 +45,11 @@ in
         protocol = "auto";
       };
     };
+
+    # Use the tunnel token from opnix. The NixOS module loads the file as
+    # systemd credentials.json; TUNNEL_TOKEN_FILE makes cloudflared consume the
+    # token directly instead of expecting a JSON credentials document.
+    systemd.services.cloudflared-tunnel-nixnas.environment.TUNNEL_TOKEN_FILE =
+      "/run/credentials/cloudflared-tunnel-nixnas.service/credentials.json";
   };
 }

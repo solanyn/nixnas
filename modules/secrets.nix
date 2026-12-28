@@ -29,6 +29,11 @@ in
           path = "nixnas/cloudflare-dns";
           services = [ "nixnas-secrets-env" ];
         };
+        cloudflareTunnelToken = {
+          reference = "op://nas/cloudflare/CLOUDFLARE_TUNNEL_TOKEN";
+          path = "nixnas/cloudflare-tunnel-token";
+          services = [ "cloudflared-tunnel-nixnas" ];
+        };
         versitygwRootAccessKey = {
           reference = "op://nas/versitygw/VERSITYGW_ROOT_ACCESS_KEY";
           path = "nixnas/versitygw-access";
