@@ -79,7 +79,6 @@ in
   config = lib.mkIf cfg.enable {
     systemd.services.nixnas-deploy = {
       description = "nixnas auto-deploy: git fetch + nixos-rebuild switch on new commits";
-      wantedBy = [ "multi-user.target" ];
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
       path = [ pkgs.git ];
