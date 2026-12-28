@@ -16,7 +16,7 @@ def run(args: list[str]) -> str:
     if result.returncode != 0:
         if result.stderr:
             sys.stderr.write(result.stderr)
-        raise SystemExit(result.returncode)
+        raise SystemExit(2)
     return result.stdout
 
 
@@ -41,11 +41,13 @@ def main() -> int:
             "1",
             "-type",
             "d",
-            "-printf",
-            "%f\n",
         ]
     )
-    live = {line for line in output.splitlines() if line and not line.startswith(".")}
+    live = {
+        os.path.basename(line)
+        for line in output.splitlines()
+        if line and not os.path.basename(line).startswith(".")
+    }
 
     missing = sorted(declared - live)
     unmanaged = sorted(live - declared)
@@ -65,4 +67,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        status = main()
+    except Exception as exc:
+        print(f"bucket diff failed: {exc}", file=sys.stderr)
+        raise SystemExit(2)
+    raise SystemExit(status)

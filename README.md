@@ -37,19 +37,21 @@ mise run bucket:list    # live VersityGW bucket directories
 mise run bucket:diff    # missing or unmanaged bucket directories
 ```
 
-`dataset:diff` and `bucket:diff` exit non-zero on any difference.
+`dataset:diff` and `bucket:diff` exit 0 when in sync, 1 on differences, and 2
+when the live read or Nix evaluation fails.
 
 To add or change a dataset or bucket:
 
 1. Edit `hosts/nas/default.nix` (`nixnas.datasets` or
    `nixnas.versitygw.buckets`). Set `create = true` only when NixOS may create
    an absent dataset.
-2. Run `mise run dataset:apply` / `bucket:apply` (both delegate to
-   `mise run deploy`). This full NixOS switch runs `nixnas-datasets.service`,
-   which creates only declared, missing datasets with their declared
-   properties. Existing datasets are asserted and never modified: property
-   drift fails the switch. Bucket directories are created from the declared
-   list by tmpfiles.
+2. Run `mise run dataset:apply` / `bucket:apply`. They first print both diffs
+   and require typing `deploy` (`NIXNAS_APPLY_CONFIRM=deploy` for unattended
+   runs), then delegate to `mise run deploy`. This full NixOS switch runs
+   `nixnas-datasets.service`, which creates only declared, missing datasets
+   with their declared properties. Existing datasets are asserted and never
+   modified: property drift fails the switch. Bucket directories are created
+   from the declared list by tmpfiles.
 3. Run `mise run dataset:diff` / `bucket:diff` afterward to verify.
 
 Datasets and buckets are never deleted or renamed, and undeclared live entries

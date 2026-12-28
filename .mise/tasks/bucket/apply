@@ -1,5 +1,33 @@
 #!/usr/bin/env bash
-#MISE description="Deploy this checkout; NixOS creates only declared bucket directories"
+#MISE description="Preview dataset/bucket drift, then deploy after confirmation"
 
 set -euo pipefail
+
+set +e
+mise run dataset:diff
+dataset_status=$?
+mise run bucket:diff
+bucket_status=$?
+set -e
+
+if [ "$dataset_status" -ge 2 ] || [ "$bucket_status" -ge 2 ]; then
+  echo "Preview failed; refusing to deploy." >&2
+  exit 2
+fi
+
+if [ "$dataset_status" -eq 1 ] || [ "$bucket_status" -eq 1 ]; then
+  echo
+  echo "Review the differences above before applying."
+fi
+
+reply="${NIXNAS_APPLY_CONFIRM:-}"
+if [ -z "$reply" ]; then
+  printf 'Type deploy to apply this checkout to the NAS: '
+  IFS= read -r reply || reply=""
+fi
+if [ "$reply" != "deploy" ]; then
+  echo "Aborted."
+  exit 1
+fi
+
 exec mise run deploy
