@@ -51,7 +51,7 @@ in
     buckets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Bucket directories to ensure under dataDir (nixnas-ctl bucket add).";
+      description = "Declared VersityGW bucket directories under dataDir.";
     };
 
     webuiS3Url = lib.mkOption {
@@ -65,6 +65,19 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = lib.all (
+          name: name != "" && !lib.hasPrefix "." name && !lib.hasInfix "/" name
+        ) cfg.buckets;
+        message = "nixnas.versitygw.buckets entries must be single, non-hidden directory names.";
+      }
+      {
+        assertion = cfg.buckets == lib.unique cfg.buckets;
+        message = "nixnas.versitygw.buckets must not contain duplicates.";
+      }
+    ];
+
     # The gateway runs as the data owner (andrew:homelab = 1000:1000) so the
     # existing POSIX layout under world/versitygw needs no ownership changes.
 

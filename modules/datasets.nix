@@ -1,12 +1,14 @@
 # nixnas.datasets — declarative ZFS dataset manifest.
 #
-# - `create = true`  : create the dataset (and missing parents) if absent, then
-#                      set properties.
+# - `create = true`  : create the dataset if absent, with the declared
+#                      properties. If it already exists, assert its properties
+#                      and fail closed on mismatch (never silently change it).
 # - `create = false` : dataset MUST exist; listed properties are asserted and
 #                      the unit fails closed on a mismatch (never "fixes" an
 #                      existing dataset's ACL type, recordsize, etc.).
 #
-# Datasets are never destroyed, renamed or re-mounted by this module.
+# Datasets are never destroyed or renamed by this module. Every parent must be
+# declared too, so `zfs create -p` cannot create an unmanaged intermediate.
 {
   config,
   lib,
@@ -26,7 +28,14 @@ let
       props = lib.mapAttrsToList (k: v: "${k}=${v}") spec.properties;
       args = lib.concatMapStringsSep " " quote ([ name ] ++ props);
     in
-    if spec.create then "apply create ${args}" else "apply require ${args}";
+    if spec.create then "reconcile create ${args}" else "reconcile require ${args}";
+  names = lib.attrNames cfg;
+
+  inPool = name: name == pool || lib.hasPrefix "${pool}/" name;
+  validComponents =
+    name: lib.all (part: part != "" && part != "." && part != "..") (lib.splitString "/" name);
+  parentDeclared = name: name == pool || builtins.hasAttr (lib.dirOf name) cfg;
+  rootDeclared = builtins.hasAttr pool cfg && !(builtins.getAttr pool cfg).create;
 in
 {
   options.nixnas = {
@@ -40,9 +49,9 @@ in
       default = { };
       description = ''
         Declarative manifest of ZFS datasets. Keys are full dataset names
-        (e.g. "world/media"). Existing datasets are asserted, never modified
-        beyond the properties listed here; set `create = true` only for
-        datasets nixnas is allowed to create.
+        (e.g. "world/media"). Existing datasets are asserted and never modified;
+        every parent dataset must be listed too. Set `create = true` only for
+        datasets nixnas is allowed to create when absent.
       '';
       type = lib.types.attrsOf (
         lib.types.submodule {
@@ -63,6 +72,25 @@ in
   };
 
   config = lib.mkIf (cfg != { }) {
+    assertions = [
+      {
+        assertion = lib.all inPool names;
+        message = "nixnas.datasets keys must be the pool root or datasets below it.";
+      }
+      {
+        assertion = lib.all validComponents names;
+        message = "nixnas.datasets keys must not contain empty, '.' or '..' path components.";
+      }
+      {
+        assertion = lib.all parentDeclared names;
+        message = "nixnas.datasets must declare every parent dataset explicitly.";
+      }
+      {
+        assertion = rootDeclared;
+        message = "nixnas.datasets must declare the pool root with create = false.";
+      }
+    ];
+
     systemd.services.nixnas-datasets = {
       description = "Reconcile declarative ZFS dataset manifest (nixnas)";
       wantedBy = [ "multi-user.target" ];
@@ -98,36 +126,35 @@ in
           exit 1
         fi
 
-        apply() {
+        assert_props() {
+          ds="$1"; shift
+          for kv in "$@"; do
+            key="''${kv%%=*}"
+            want="''${kv#*=}"
+            got="$(zfs get -H -o value "$key" "$ds")"
+            if [ "$got" != "$want" ]; then
+              echo "nixnas-datasets: $ds property $key is '$got', manifest expects '$want'" >&2
+              exit 1
+            fi
+          done
+        }
+
+        reconcile() {
           mode="$1"; shift
           ds="$1"; shift
-          if zfs list -H -o name "$ds" >/dev/null 2>&1; then
-            if [ "$mode" = "create" ]; then
-              : # already exists: ensure properties below
-            fi
+          if zfs list -H -t filesystem -o name "$ds" >/dev/null 2>&1; then
+            # Existing datasets are never modified: drift fails closed.
+            assert_props "$ds" "$@"
           elif [ "$mode" = "create" ]; then
-            zfs create -p "$ds"
+            create_args=()
+            for kv in "$@"; do
+              create_args+=(-o "$kv")
+            done
+            zfs create -p "''${create_args[@]}" "$ds"
+            echo "nixnas-datasets: created $ds"
           else
             echo "nixnas-datasets: dataset $ds is missing and create=false" >&2
             exit 1
-          fi
-
-          if [ "$mode" = "require" ]; then
-            for kv in "$@"; do
-              key="''${kv%%=*}"
-              want="''${kv#*=}"
-              got="$(zfs get -H -o value "$key" "$ds")"
-              if [ "$got" != "$want" ]; then
-                echo "nixnas-datasets: $ds property $key is '$got', manifest expects '$want'" >&2
-                exit 1
-              fi
-            done
-          else
-            for kv in "$@"; do
-              key="''${kv%%=*}"
-              want="''${kv#*=}"
-              zfs set "$key=$want" "$ds"
-            done
           fi
         }
 

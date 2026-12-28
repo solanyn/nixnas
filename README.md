@@ -6,7 +6,7 @@ no appliance accounts.
 
 ## Layout
 
-- `flake.nix` — `nixosConfigurations.nas` (x86_64-linux) + `nixnas-ctl` package
+- `flake.nix` — `nixosConfigurations.nas` (x86_64-linux) + installer
 - `hosts/nas/` — the host: identity/network, users, dataset manifest, shares,
   snapshot retention, backup jobs, app toggles
 - `modules/datasets.nix` — declarative ZFS datasets; existing datasets are
@@ -20,17 +20,41 @@ no appliance accounts.
 - `modules/apps.nix` — traefik, tailscale, fluent-bit, node/smartctl exporters
   (native modules) and zot (pinned OCI unit)
 - `modules/maintenance.nix` — ZFS scrub, smartd schedule
-- `packages/nixnas-ctl.nix` + `scripts/nixnas_ctl.py` — operator CLI
+- `.mise/` — operator tasks (`eval`, `build`, `deploy`, state inspection)
 
-## Adding a dataset or a bucket
+## State ownership and operator tasks
+
+The Git checkout is the source of truth. The NAS is never used to generate or
+update the manifest. `mise` tasks inspect live state; NixOS applies declared
+state on deploy.
+
+Read-only inspection:
 
 ```
-nixnas-ctl dataset add world/newthing --prop compression=lz4 --prop atime=off
-nixnas-ctl bucket add newbucket
+mise run dataset:list   # live ZFS datasets
+mise run dataset:diff   # missing, property drift, or unmanaged live datasets
+mise run bucket:list    # live VersityGW bucket directories
+mise run bucket:diff    # missing or unmanaged bucket directories
 ```
 
-Both act immediately and print the exact snippet to commit into
-`hosts/nas/default.nix` so the next `nixos-rebuild switch` stays in sync.
+`dataset:diff` and `bucket:diff` exit non-zero on any difference.
+
+To add or change a dataset or bucket:
+
+1. Edit `hosts/nas/default.nix` (`nixnas.datasets` or
+   `nixnas.versitygw.buckets`). Set `create = true` only when NixOS may create
+   an absent dataset.
+2. Run `mise run dataset:apply` / `bucket:apply` (both delegate to
+   `mise run deploy`). This full NixOS switch runs `nixnas-datasets.service`,
+   which creates only declared, missing datasets with their declared
+   properties. Existing datasets are asserted and never modified: property
+   drift fails the switch. Bucket directories are created from the declared
+   list by tmpfiles.
+3. Run `mise run dataset:diff` / `bucket:diff` afterward to verify.
+
+Datasets and buckets are never deleted or renamed, and undeclared live entries
+are reported rather than adopted. Every parent dataset must be declared
+explicitly.
 
 ## Runtime secrets (not in the store)
 

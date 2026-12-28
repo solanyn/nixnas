@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Deploy this checkout; NixOS creates only declared bucket directories"
+
+set -euo pipefail
+exec mise run deploy

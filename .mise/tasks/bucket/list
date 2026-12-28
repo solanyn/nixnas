@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="List live VersityGW bucket directories (read-only)"
+
+set -euo pipefail
+
+data_dir="$(nix eval --raw .#nixosConfigurations.nas.config.nixnas.versitygw.dataDir)"
+ssh "${NIXNAS_SSH_HOST:-andrew@nas.internal}" -- \
+  find "$data_dir" -mindepth 1 -maxdepth 1 -type d -not -name '.*' -printf '%f\n' \
+  | LC_ALL=C sort
