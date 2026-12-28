@@ -44,8 +44,8 @@ appliance needs — never cluster material.
 | `cloudflare` | `CLOUDFLARE_DNS_TOKEN` | `/run/nixnas/acme.env` (`CF_DNS_API_TOKEN`, lego DNS-01) |
 | `versitygw` | `VERSITYGW_ROOT_ACCESS_KEY`, `VERSITYGW_ROOT_SECRET_KEY` | `/run/nixnas/versitygw.env` |
 
-Still to wire: `cloudflared` tunnel credentials JSON, Pushover app token + user
-key, rclone.conf (R2/B2), OpenBao backup AppRole secret-id, Tailscale auth key.
+Still to wire: Pushover app token + user key, rclone.conf (R2), OpenBao backup
+AppRole secret-id.
 
 - `/run/nixnas/rclone.conf` — rclone remote config for the R2 mirrors
 - `/etc/ssh/ssh_ca_user.pub` — SSH CA public key for user certificates

@@ -107,7 +107,6 @@ in
   users.mutableUsers = false;
 
   users.groups.homelab.gid = 1000;
-  users.groups.howin.gid = 3000;
 
   users.users.andrew = {
     isNormalUser = true;
@@ -118,12 +117,6 @@ in
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJmLeED0vULl2cOz9pKhxXSBhl8PGY2KnXmqFtrgqYO/"
     ];
-  };
-
-  users.users.howin = {
-    isNormalUser = true;
-    uid = 3000;
-    group = "howin";
   };
 
   # truenas_admin (950), builtin_administrators/users, apps (568) are gone.
@@ -374,11 +367,11 @@ in
           ".DS_Store"
         ];
       };
-      # OpenBao Raft snapshot dumps (already age-encrypted) -> B2
+      # OpenBao Raft snapshot dumps (already age-encrypted) -> R2
       openbao = {
         source = "/var/lib/nixnas/openbao-backups";
-        remote = "b2";
-        bucket = "goyangi-edge/openbao";
+        remote = "r2";
+        bucket = "openbao";
         onCalendar = "*-*-* 03:40:00";
       };
     };
