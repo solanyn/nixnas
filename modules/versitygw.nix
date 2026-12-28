@@ -1,6 +1,11 @@
 # nixnas.versitygw — VersityGW S3 gateway as a native NixOS systemd service
 # (pkgs.versitygw, v1.12.0 in nixpkgs 26.11 matches the pinned container image).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.versitygw;
@@ -68,7 +73,10 @@ in
       wantedBy = [ "multi-user.target" ];
       wants = [ "network-online.target" ];
       requires = [ "nixnas-datasets.service" ];
-      after = [ "nixnas-datasets.service" "network-online.target" ];
+      after = [
+        "nixnas-datasets.service"
+        "network-online.target"
+      ];
       environment = {
         VGW_METRICS_STATSD_SERVERS = "127.0.0.1:9125";
         VGW_WEBUI_GATEWAYS = cfg.webuiS3Url;
@@ -82,14 +90,21 @@ in
         EnvironmentFile = cfg.envFile;
         ExecStart = lib.escapeShellArgs [
           (lib.getExe cfg.package)
-          "--port" ":9000"
-          "--admin-port" ":9001"
-          "--iam-dir" cfg.iamDir
-          "--webui-port" ":9002"
-          "--webui-gateways" cfg.webuiS3Url
-          "--webui-admin-gateways" cfg.webuiAdminUrl
+          "--port"
+          ":9000"
+          "--admin-port"
+          ":9001"
+          "--iam-dir"
+          cfg.iamDir
+          "--webui"
+          ":9002"
+          "--webui-gateways"
+          cfg.webuiS3Url
+          "--webui-admin-gateways"
+          cfg.webuiAdminUrl
           "posix"
-          "--versioning-dir" cfg.versioningDir
+          "--versioning-dir"
+          cfg.versioningDir
           cfg.dataDir
         ];
         Restart = "on-failure";

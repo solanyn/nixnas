@@ -1,7 +1,12 @@
 # nixnas.alerts — Pushover alerts (external; does not depend on the cluster).
 # - systemd OnFailure hooks for the critical units
 # - periodic health check (zpool, failed units, SMART)
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.alerts;
@@ -9,6 +14,7 @@ let
   alertBin = pkgs.writeShellApplication {
     name = "nixnas-alert";
     runtimeInputs = [
+      pkgs.bash
       pkgs.curl
       pkgs.coreutils
     ];
@@ -19,6 +25,7 @@ let
     name = "nixnas-health";
     runtimeInputs = [
       alertBin
+      pkgs.bash
       pkgs.zfs
       pkgs.smartmontools
       pkgs.systemd
@@ -70,18 +77,16 @@ in
 
     # Per-unit failure hooks + health check (one services attrset = no duplicate key).
     systemd.services = lib.listToAttrs (
-      lib.concatMap (
-        name: [
-          {
-            name = "nixnas-alert-${name}";
-            value = alertService name "Unit failed: ${name}";
-          }
-          {
-            name = name;
-            value.unitConfig.OnFailure = [ "nixnas-alert-${name}.service" ];
-          }
-        ]
-      ) cfg.watchUnits
+      lib.concatMap (name: [
+        {
+          name = "nixnas-alert-${name}";
+          value = alertService name "Unit failed: ${name}";
+        }
+        {
+          name = name;
+          value.unitConfig.OnFailure = [ "nixnas-alert-${name}.service" ];
+        }
+      ]) cfg.watchUnits
       ++ [
         {
           name = "nixnas-health";

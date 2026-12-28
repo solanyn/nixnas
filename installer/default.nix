@@ -1,5 +1,13 @@
 # nixnas installer live ISO — boot, SSH in from the Mac mini, run `nixnas-install`.
-{ config, lib, pkgs, nasToplevel, diskoPkg, flakeInputs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  nasToplevel,
+  diskoPkg,
+  flakeInputs,
+  ...
+}:
 {
   networking.hostName = "nixnas-installer";
   # NetworkManager comes from the minimal ISO profile and does DHCP itself.
@@ -48,7 +56,7 @@
         echo "ERROR: not booted in UEFI mode — systemd-boot needs EFI. Reboot the USB via the UEFI boot entry." >&2
         exit 1
       fi
-      echo "== disks (verify the target is the 3 TB Hitachi, NOT the TrueNAS SSD) =="
+      echo "== disks (verify the target is the 447 GB Crucial SSD, NOT the 10.9 TB world disk or 2.7 TB Hitachi) =="
       lsblk -d -o NAME,SIZE,MODEL,SERIAL
       lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS | sed -n '1,40p'
       echo

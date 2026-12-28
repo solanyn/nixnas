@@ -1,7 +1,12 @@
 # nixnas.secrets — 1Password is the NAS's own secret source (opnix, runtime).
 # Application secrets live in OpenBao; the NAS only uses 1Password for the
 # credentials its own services need to boot (seal key, DNS token, S3 root keys).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.secrets;
@@ -23,6 +28,11 @@ in
           reference = "op://nas/cloudflare/CLOUDFLARE_DNS_TOKEN";
           path = "nixnas/cloudflare-dns";
           services = [ "nixnas-secrets-env" ];
+        };
+        cloudflareTunnelToken = {
+          reference = "op://nas/cloudflare/CLOUDFLARE_TUNNEL_TOKEN";
+          path = "nixnas/cloudflare-tunnel-token";
+          services = [ "cloudflared-tunnel-nixnas" ];
         };
         versitygwRootAccessKey = {
           reference = "op://nas/versitygw/VERSITYGW_ROOT_ACCESS_KEY";

@@ -1,5 +1,10 @@
 # nixnas.backup — rclone mirror jobs (replaces TrueNAS Cloud Sync + R2 tasks).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.backup;
@@ -7,26 +12,31 @@ let
   mkService =
     name: job:
     let
-      args =
-        [
-          "${pkgs.rclone}/bin/rclone"
-          "sync"
-          job.source
-          "${job.remote}:${job.bucket}"
-          "--config"
-          cfg.rcloneConfig
-          "--transfers"
-          (toString job.transfers)
-          "--checkers"
-          (toString job.checkers)
-        ]
-        ++ lib.concatMap (e: [ "--exclude" e ]) job.excludes
-        ++ job.extraArgs;
+      args = [
+        "${pkgs.rclone}/bin/rclone"
+        "sync"
+        job.source
+        "${job.remote}:${job.bucket}"
+        "--config"
+        cfg.rcloneConfig
+        "--transfers"
+        (toString job.transfers)
+        "--checkers"
+        (toString job.checkers)
+      ]
+      ++ lib.concatMap (e: [
+        "--exclude"
+        e
+      ]) job.excludes
+      ++ job.extraArgs;
     in
     {
       description = "nixnas rclone sync ${name}";
       wants = [ "network-online.target" ];
-      after = [ "network-online.target" "nixnas-datasets.service" ];
+      after = [
+        "network-online.target"
+        "nixnas-datasets.service"
+      ];
       serviceConfig = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs args;

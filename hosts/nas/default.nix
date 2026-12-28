@@ -1,5 +1,10 @@
 # nixnas host `nas` — the NixOS that replaces TrueNAS SCALE on the NAS box.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   # ZFS property sets, asserted against the live datasets (never "fixed").
@@ -11,7 +16,12 @@ let
       mountpoint,
     }:
     {
-      inherit acltype aclmode aclinherit mountpoint;
+      inherit
+        acltype
+        aclmode
+        aclinherit
+        mountpoint
+        ;
       atime = "off";
       compression = "lz4";
       recordsize = "1M";
@@ -30,8 +40,32 @@ let
   ];
   nfsExport = lib.listToAttrs (map (c: lib.nameValuePair c nfsBase) k8sNodes);
   # TrueNAS: media = mapall andrew:homelab; TimeMachine = maproot andrew:homelab
-  nfsExportSquashAll = lib.listToAttrs (map (c: lib.nameValuePair c (nfsBase ++ [ "all_squash" "anonuid=1000" "anongid=1000" ])) k8sNodes);
-  nfsExportSquashRoot = lib.listToAttrs (map (c: lib.nameValuePair c (nfsBase ++ [ "root_squash" "anonuid=1000" "anongid=1000" ])) k8sNodes);
+  nfsExportSquashAll = lib.listToAttrs (
+    map (
+      c:
+      lib.nameValuePair c (
+        nfsBase
+        ++ [
+          "all_squash"
+          "anonuid=1000"
+          "anongid=1000"
+        ]
+      )
+    ) k8sNodes
+  );
+  nfsExportSquashRoot = lib.listToAttrs (
+    map (
+      c:
+      lib.nameValuePair c (
+        nfsBase
+        ++ [
+          "root_squash"
+          "anonuid=1000"
+          "anongid=1000"
+        ]
+      )
+    ) k8sNodes
+  );
 in
 {
   imports = [
@@ -58,8 +92,14 @@ in
   boot.zfs.extraPools = [ "world" ];
   boot.supportedFilesystems = [ "zfs" ];
 
-  # Boot disk is the spare 3 TB Hitachi (sdc); disk layout in hosts/nas/disk.nix.
-  boot.initrd.availableKernelModules = [ "xhci_pci" "ahci" "usb_storage" "sd_mod" "nvme" ];
+  # Boot disk is the 447 GB Crucial SSD (sdb); disk layout in hosts/nas/disk.nix.
+  boot.initrd.availableKernelModules = [
+    "xhci_pci"
+    "ahci"
+    "usb_storage"
+    "sd_mod"
+    "nvme"
+  ];
   boot.initrd.kernelModules = [ "zfs" ];
 
   ### Users (TrueNAS appliance accounts dropped) ##########################
@@ -67,7 +107,6 @@ in
   users.mutableUsers = false;
 
   users.groups.homelab.gid = 1000;
-  users.groups.howin.gid = 3000;
 
   users.users.andrew = {
     isNormalUser = true;
@@ -78,12 +117,6 @@ in
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJmLeED0vULl2cOz9pKhxXSBhl8PGY2KnXmqFtrgqYO/"
     ];
-  };
-
-  users.users.howin = {
-    isNormalUser = true;
-    uid = 3000;
-    group = "howin";
   };
 
   # truenas_admin (950), builtin_administrators/users, apps (568) are gone.
@@ -215,41 +248,14 @@ in
         mountpoint = "/mnt/world/users/andrew";
       };
     };
-    "world/doco-cd" = {
-      create = false;
-      properties = zprops {
-        acltype = "posix";
-        aclmode = "discard";
-        aclinherit = "discard";
-        mountpoint = "/mnt/world/doco-cd";
-      };
-    };
-
-    # New for the nixnas install: OpenBao lives on its own dataset, and Raft
-    # snapshot dumps land in a separate dataset that the rclone job mirrors.
-    "world/openbao" = {
-      create = true;
-      properties = zprops {
-        acltype = "posix";
-        aclmode = "discard";
-        aclinherit = "discard";
-        mountpoint = "/mnt/world/openbao";
-      };
-    };
-    "world/openbao-backups" = {
-      create = true;
-      properties = zprops {
-        acltype = "posix";
-        aclmode = "discard";
-        aclinherit = "discard";
-        mountpoint = "/mnt/world/openbao-backups";
-      };
-    };
+    # Old TrueNAS app datasets (world/.system*, world/ix-apps*, world/doco-cd)
+    # are retired with the migration and intentionally not managed here.
   };
 
   ### Shares ##############################################################
 
   nixnas.shares = {
+    smbPasswords = true;
     nfs = {
       "/mnt/world/media" = nfsExportSquashAll;
       "/mnt/world/TimeMachine" = nfsExportSquashRoot;
@@ -362,11 +368,11 @@ in
           ".DS_Store"
         ];
       };
-      # OpenBao Raft snapshot dumps (already age-encrypted) -> B2
+      # OpenBao Raft snapshot dumps (already age-encrypted) -> R2
       openbao = {
-        source = "/mnt/world/openbao-backups";
-        remote = "b2";
-        bucket = "goyangi-edge/openbao";
+        source = "/var/lib/nixnas/openbao-backups";
+        remote = "r2";
+        bucket = "openbao";
         onCalendar = "*-*-* 03:40:00";
       };
     };
@@ -381,6 +387,10 @@ in
 
   nixnas.apps = {
     envoy.enable = true;
+    envoy.vhosts."bao.goyangi.io" = {
+      upstreamAddr = "192.168.42.9";
+      upstreamPort = 8200;
+    };
     tailscale.enable = true;
     fluentBit.enable = true;
     exporters.enable = true;

@@ -1,7 +1,12 @@
 # nixnas.deploy — pull-based auto-deploy: poll the flake repo, and when
 # origin/<branch> moves, run `nixos-rebuild switch --flake .#<attr>`.
 # Pull only: no inbound webhook, no listener, works behind NAT.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.deploy;
@@ -74,7 +79,6 @@ in
   config = lib.mkIf cfg.enable {
     systemd.services.nixnas-deploy = {
       description = "nixnas auto-deploy: git fetch + nixos-rebuild switch on new commits";
-      wantedBy = [ "multi-user.target" ];
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
       path = [ pkgs.git ];

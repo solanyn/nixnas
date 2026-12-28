@@ -17,7 +17,10 @@ run = "nix build --print-out-paths .#nixosConfigurations.installer.config.system
 run = "mise run build && mise run build:installer"
 
 [tasks.fmt]
-run = "nix fmt"
+run = "nix shell nixpkgs#nixfmt -c nixfmt --strict $(git ls-files '*.nix')"
+
+[tasks."fmt:check"]
+run = "nix shell nixpkgs#nixfmt -c nixfmt --check --strict $(git ls-files '*.nix')"
 
 [tasks.deploy]
 description = "Switch the NAS to this checkout over SSH (nixos-rebuild --target-host)"

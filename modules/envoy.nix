@@ -1,6 +1,11 @@
 # nixnas.apps.envoy — Envoy as the NAS HTTPS reverse proxy (no Traefik).
 # Certificates via NixOS security.acme DNS-01 (Cloudflare token from opnix).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.apps.envoy;
@@ -38,7 +43,8 @@ let
   };
 
   hcm = host: {
-    "@type" = "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager";
+    "@type" =
+      "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager";
     stat_prefix = "https_${cname host}";
     codec_type = "AUTO";
     route_config = {
@@ -106,7 +112,8 @@ let
           {
             name = "envoy.filters.network.http_connection_manager";
             typed_config = {
-              "@type" = "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager";
+              "@type" =
+                "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager";
               stat_prefix = "http_redirect";
               codec_type = "AUTO";
               route_config = {
@@ -133,6 +140,10 @@ let
   };
 
   envoyConfig = {
+    # The nixpkgs Envoy build does not embed a valid compiled GIT SHA; setting
+    # a positive override makes Envoy use this value for server.version instead
+    # of failing startup on the revision check.
+    stats_server_version_override = 1;
     admin.address.socket_address = {
       address = "127.0.0.1";
       port_value = 9901;
@@ -159,6 +170,13 @@ let
             address = "0.0.0.0";
             port_value = 443;
           };
+          listener_filters = [
+            {
+              name = "envoy.filters.listener.tls_inspector";
+              typed_config."@type" =
+                "type.googleapis.com/envoy.extensions.filters.listener.tls_inspector.v3.TlsInspector";
+            }
+          ];
           filter_chains = map filterChain (lib.attrNames hosts);
         }
         redirectListener
@@ -212,6 +230,7 @@ in
       wantedBy = [ "multi-user.target" ];
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
+      restartTriggers = [ config.environment.etc."nixnas/envoy.yaml".source ];
       serviceConfig = {
         ExecStart = "${pkgs.envoy}/bin/envoy -c /etc/nixnas/envoy.yaml --log-level info";
         User = "envoy";
@@ -227,6 +246,9 @@ in
       defaults.email = cfg.acmeEmail;
       certs = lib.genAttrs (lib.attrNames cfg.vhosts) (host: {
         dnsProvider = "cloudflare";
+        # The LAN resolver returns an internal CNAME for goyangi.io, which
+        # breaks lego's SOA-based zone discovery; use a public resolver here.
+        dnsResolver = "1.1.1.1:53";
         environmentFile = "/run/nixnas/acme.env";
         group = "envoy";
         reloadServices = [ "envoy.service" ];

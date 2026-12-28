@@ -1,7 +1,12 @@
 # nixnas.apps.cloudflareTunnel — Cloudflare Tunnel (cloudflared) for NAS
 # hostnames, so the public path is client -> Cloudflare -> cloudflared on the
 # NAS -> 127.0.0.1:<service>. No VPS edge, no cluster Envoy, no port forward.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.apps.cloudflareTunnel;
@@ -12,8 +17,10 @@ in
 
     credentialsFile = lib.mkOption {
       type = lib.types.str;
-      default = "/run/nixnas/cloudflared-credentials.json";
-      description = "Tunnel credentials JSON (runtime file; from 1Password/opnix).";
+      default =
+        config.services.onepassword-secrets.secretPaths.cloudflareTunnelToken
+          or "/run/nixnas/cloudflared-credentials.json";
+      description = "Tunnel token file (runtime file; from 1Password/opnix).";
     };
 
     ingress = lib.mkOption {
@@ -38,5 +45,11 @@ in
         protocol = "auto";
       };
     };
+
+    # Use the tunnel token from opnix. The NixOS module loads the file as
+    # systemd credentials.json; TUNNEL_TOKEN_FILE makes cloudflared consume the
+    # token directly instead of expecting a JSON credentials document.
+    systemd.services.cloudflared-tunnel-nixnas.environment.TUNNEL_TOKEN_FILE =
+      "/run/credentials/cloudflared-tunnel-nixnas.service/credentials.json";
   };
 }

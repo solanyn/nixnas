@@ -1,6 +1,11 @@
 # nixnas.maintenance — the scheduled jobs the TrueNAS UI ran for us:
 # ZFS scrub, SMART self-tests, and the health guard rail for the pool.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   services.zfs.autoScrub = {

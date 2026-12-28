@@ -1,6 +1,11 @@
 # nixnas.apps — the application plane: native NixOS modules where nixpkgs has
 # them, pinned OCI container units where it does not (zot).
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.nixnas.apps;
@@ -59,22 +64,17 @@ in
     };
 
     # ---- Prometheus exporters -------------------------------------------
-    services.prometheus.exporters.node = lib.mkIf cfg.exporters.enable {
-      enable = true;
-    };
-    services.prometheus.exporters.smartctl = lib.mkIf cfg.exporters.enable {
-      enable = true;
-    };
+    services.prometheus.exporters.node = lib.mkIf cfg.exporters.enable { enable = true; };
+    services.prometheus.exporters.smartctl = lib.mkIf cfg.exporters.enable { enable = true; };
     # ---- Zot -------------------------------------------------------------
     environment.etc."nixnas/zot.json".text = lib.mkIf cfg.zot.enable (
       builtins.toJSON {
         distSpecVersion = "1.1";
         storage.rootDirectory = "/var/lib/registry";
         # Zot garbage collection: prune unreferenced blobs (every 24h, 1h grace).
-        storage.gc = {
-          delay = "1h";
-          interval = "24h";
-        };
+        storage.gc = true;
+        storage.gcDelay = "1h";
+        storage.gcInterval = "24h";
         http = {
           address = "0.0.0.0";
           port = "5000";
@@ -90,11 +90,13 @@ in
       image = "ghcr.io/project-zot/zot-linux-amd64:v2.1.24";
       ports = [ "5000:5000" ];
       volumes = [
-        "/mnt/world/doco-cd/zot:/var/lib/registry"
+        "/var/lib/zot:/var/lib/registry"
         "/etc/nixnas/zot.json:/etc/zot/config.json:ro"
       ];
       extraOptions = [ "--user=1000:1000" ];
     };
+
+    systemd.tmpfiles.rules = lib.mkIf cfg.zot.enable [ "d /var/lib/zot 0755 1000 1000 -" ];
 
     systemd.services.podman-zot = lib.mkIf cfg.zot.enable {
       requires = [ "nixnas-datasets.service" ];
