@@ -15,21 +15,6 @@ in
           path = "nixnas/openbao-seal";
           services = [ "nixnas-secrets-env" ];
         };
-        openbaoBackupSecretId = {
-          reference = "op://nas/openbao/OPENBAO_BACKUP_APPROLE_SECRET_ID";
-          path = "nixnas/openbao-backup-secret-id";
-          services = [ "nixnas-secrets-env" ];
-        };
-        rcloneConfigR2 = {
-          reference = "op://nas/rclone/RCLONE_CONFIG_R2";
-          path = "nixnas/rclone-config-r2";
-          services = [ "nixnas-secrets-env" ];
-        };
-        rcloneConfigOpenbao = {
-          reference = "op://nas/rclone/OPENBAO_R2_CONFIG";
-          path = "nixnas/rclone-openbao-config";
-          services = [ "nixnas-secrets-env" ];
-        };
         cloudflareDnsToken = {
           reference = "op://nas/cloudflare/CLOUDFLARE_DNS_TOKEN";
           path = "nixnas/cloudflare-dns";
@@ -64,9 +49,6 @@ in
         install -d -m 0700 /run/nixnas
         umask 077
         printf 'OPENBAO_STATIC_SEAL_KEY=%s\n' "$(cat ${sp.openbaoStaticSealKey})" > /run/nixnas/openbao.env
-        install -m 0600 ${sp.openbaoBackupSecretId} /run/nixnas/openbao-backup.secret-id
-        install -m 0600 ${sp.rcloneConfigR2} /run/nixnas/rclone.conf
-        install -m 0600 ${sp.rcloneConfigOpenbao} /run/nixnas/rclone-openbao.conf
         printf 'CF_DNS_API_TOKEN=%s\n' "$(cat ${sp.cloudflareDnsToken})" > /run/nixnas/acme.env
         {
           printf 'ROOT_ACCESS_KEY=%s\n' "$(cat ${sp.versitygwRootAccessKey})"
