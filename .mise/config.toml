@@ -1,4 +1,4 @@
-# nixnas — operator tasks (run from the Mac mini / a checkout with nix + ssh).
+# nixnas — operator tasks (run from the Mac mini or Linux builder).
 
 # Evaluate the NAS system drvPath without building (fast sanity check).
 [tasks.eval]
@@ -26,7 +26,21 @@ run = "nix shell nixpkgs#nixfmt -c nixfmt --check --strict $(git ls-files '*.nix
 description = "Switch the NAS to this checkout over SSH (nixos-rebuild --target-host)"
 run = "nixos-rebuild switch --flake .#nas --target-host andrew@nas.internal --use-remote-sudo"
 
-# --- on-NAS operations via nixnas-ctl -------------------------------------
+[tasks."openbao:backup:list"]
+description = "List local OpenBao backup snapshots without decrypting them"
+run = '''ssh "${NIXNAS_SSH_HOST:-andrew@192.168.42.9}" 'sudo find /var/lib/nixnas/openbao-backups -maxdepth 1 -type f -name "openbao-*.snapshot.age" -printf "%f %s bytes\\n" | sort -r' '''
+
+[tasks."openbao:backup:restore-local"]
+description = "Decrypt and restore a named local OpenBao backup (destructive to live Raft data)"
+usage = 'arg "<snapshot>"'
+run = "scripts/openbao_restore.sh local $usage_snapshot"
+
+[tasks."openbao:backup:restore-r2"]
+description = "Download, decrypt and restore a named R2 OpenBao backup (destructive to live Raft data)"
+usage = 'arg "<snapshot>"'
+run = "scripts/openbao_restore.sh r2 $usage_snapshot"
+
+
 [tasks."dataset:add"]
 description = "Create a ZFS dataset on the NAS and print the manifest snippet to commit"
 usage = 'arg "<dataset>"'

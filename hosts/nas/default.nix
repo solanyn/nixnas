@@ -324,6 +324,7 @@ in
   };
 
   nixnas.backup = {
+    rcloneConfig = "/run/nixnas/rclone.conf";
     jobs = {
       kopiur = {
         source = "/mnt/world/versitygw/data/kopiur";
@@ -358,13 +359,6 @@ in
           ".DS_Store"
         ];
       };
-      # OpenBao Raft snapshot dumps (already age-encrypted) -> R2
-      openbao = {
-        source = "/var/lib/nixnas/openbao-backups";
-        remote = "r2";
-        bucket = "openbao";
-        onCalendar = "*-*-* 03:40:00";
-      };
     };
   };
 
@@ -372,9 +366,13 @@ in
 
   nixnas.openbao = {
     enable = true;
-    backup.enable = true;
+    backup = {
+      enable = true;
+      backupRcloneConfig = "/run/nixnas/rclone-openbao.conf";
+      bucket = "openbao";
+      prefix = "snapshots";
+    };
   };
-
   nixnas.apps = {
     envoy.enable = true;
     envoy.vhosts."bao.goyangi.io" = {

@@ -1,62 +1,37 @@
 # nixnas
 
-Declarative NixOS appliance that replaces TrueNAS SCALE on `nas` (192.168.42.9).
-NixOS + Determinate Nix module; no Compose, no Doco-CD, no TrueNAS middleware,
-no appliance accounts.
+Declarative NixOS appliance replacing TrueNAS SCALE on `nas` (192.168.42.9).
 
-## Layout
+The NAS's off-host storage is Cloudflare R2, not Backblaze. OpenBao backups
+should use the existing `openbao` R2 bucket and a prefix reserved for encrypted
+snapshots. Confirm the bucket is present in the Cloudflare OpenTofu root before
+relying on it; never provision the bucket by hand.
 
-- `flake.nix` — `nixosConfigurations.nas` (x86_64-linux) + `nixnas-ctl` package
-- `hosts/nas/` — the host: identity/network, users, dataset manifest, shares,
-  snapshot retention, backup jobs, app toggles
-- `modules/datasets.nix` — declarative ZFS datasets; existing datasets are
-  **asserted** (fail closed on drift), `create = true` is the only way nixnas
-  creates anything
-- `modules/shares.nix` — NFS exports + Samba shares from one manifest
-- `modules/snapshots.nix` + `scripts/snapshots.py` — own snapshot manager
-  (`nixnas_h_*` / `_d_` / `_w_` / `_m_` names, count retention)
-- `modules/backup.nix` — rclone mirror timers (ex-Cloud Sync)
-- `modules/versitygw.nix` — VersityGW OCI unit + bucket dir manifest
-- `modules/apps.nix` — traefik, tailscale, fluent-bit, node/smartctl exporters
-  (native modules) and zot (pinned OCI unit)
-- `modules/maintenance.nix` — ZFS scrub, smartd schedule
-- `packages/nixnas-ctl.nix` + `scripts/nixnas_ctl.py` — operator CLI
+## Runtime secrets
 
-## Adding a dataset or a bucket
+The NAS reads service secrets from its `nas` 1Password vault through opnix.
+OpenBao keeps the existing static seal key across the host move. The backup
+job gets a short-lived snapshot-only AppRole token, snapshots Raft, encrypts
+locally with age and uploads only the encrypted file to R2. Use a dedicated
+R2-only access key/config for this backup rather than a Backblaze credential
+or the general NAS mirror key.
 
-```
-nixnas-ctl dataset add world/newthing --prop compression=lz4 --prop atime=off
-nixnas-ctl bucket add newbucket
-```
+Required NAS vault material:
 
-Both act immediately and print the exact snippet to commit into
-`hosts/nas/default.nix` so the next `nixos-rebuild switch` stays in sync.
+- `openbao/OPENBAO_BACKUP_APPROLE_SECRET_ID` — NAS-only AppRole SecretID.
+- R2 S3-compatible Access Key ID and Secret Access Key, scoped to the OpenBao
+  bucket/prefix, stored in the `nas` vault's rclone item/config.
 
-## Runtime secrets (not in the store)
-
-Source: 1Password vault **`nas`** via opnix (`op://nas/<item>/<FIELD>`), token set
-once on the host with `sudo opnix token set`. The vault holds only what the
-appliance needs — never cluster material.
-
-| 1Password | Field | Materialised as |
-|---|---|---|
-| `openbao` | `OPENBAO_STATIC_SEAL_KEY` | `/run/nixnas/openbao.env` |
-| `cloudflare` | `CLOUDFLARE_DNS_TOKEN` | `/run/nixnas/acme.env` (`CF_DNS_API_TOKEN`, lego DNS-01) |
-| `versitygw` | `VERSITYGW_ROOT_ACCESS_KEY`, `VERSITYGW_ROOT_SECRET_KEY` | `/run/nixnas/versitygw.env` |
-
-Still to wire: Pushover app token + user key, rclone.conf (R2), OpenBao backup
-AppRole secret-id.
-
-- `/run/nixnas/rclone.conf` — rclone remote config for the R2 mirrors
-- `/etc/ssh/ssh_ca_user.pub` — SSH CA public key for user certificates
-
-SMB passwords are set on the host with `smbpasswd -a andrew` (never in Git).
+Do not deploy until the exact 1Password fields exist, the SecretID authenticates
+from the NAS path, and the R2 credential is checked. Keep VPS OpenBao and its
+working backup path until NAS upload and restore have both been rehearsed.
 
 ## Build / evaluate
 
+```sh
+mise run eval
+mise run check
 ```
-# evaluation only (fast, catches option/type errors)
-nix eval .#nixosConfigurations.nas.config.system.build.toplevel.drvPath
 
-# x86_64-linux closure build needs a Linux builder (Mac mini is aarch64)
-```
+Run on a Nix-equipped host. Build the x86_64-linux closure on a Linux builder
+before deployment.

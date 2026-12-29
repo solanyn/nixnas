@@ -1,4 +1,4 @@
-# nixnas.backup — rclone mirror jobs (replaces TrueNAS Cloud Sync + R2 tasks).
+# nixnas.backup — rclone mirror jobs for NAS datasets.
 {
   config,
   lib,
@@ -24,19 +24,13 @@ let
         "--checkers"
         (toString job.checkers)
       ]
-      ++ lib.concatMap (e: [
-        "--exclude"
-        e
-      ]) job.excludes
+      ++ lib.concatMap (e: [ "--exclude" e ]) job.excludes
       ++ job.extraArgs;
     in
     {
       description = "nixnas rclone sync ${name}";
       wants = [ "network-online.target" ];
-      after = [
-        "network-online.target"
-        "nixnas-datasets.service"
-      ];
+      after = [ "network-online.target" "nixnas-datasets.service" ];
       serviceConfig = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs args;
@@ -56,7 +50,7 @@ in
     rcloneConfig = lib.mkOption {
       type = lib.types.str;
       default = "/run/nixnas/rclone.conf";
-      description = "rclone config file with the remote credentials (runtime file, never in the store).";
+      description = "rclone config file with remote credentials (runtime file, never in the store).";
     };
 
     jobs = lib.mkOption {
