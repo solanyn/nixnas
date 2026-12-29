@@ -175,6 +175,7 @@ in
         pkgs.bash
       ];
       environment = {
+        HOME = "/root";
         BAO_ADDR = "http://${cfg.listenAddress}";
         BAO_ROLE_ID = cfg.backup.roleId;
         BAO_SECRET_ID_FILE = cfg.backup.secretIdFile;
