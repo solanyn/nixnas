@@ -367,9 +367,8 @@ in
   nixnas.openbao = {
     enable = true;
     backup = {
-      # Enable after the AppRole CIDR change is applied and the SecretID is
-      # verified from the NAS.
-      enable = false;
+      # AppRole CIDR/policy applied and the NAS SecretID verified.
+      enable = true;
       bucket = "openbao";
     };
   };
