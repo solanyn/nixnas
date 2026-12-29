@@ -78,7 +78,7 @@ case "$mode" in
   r2)
     command -v rclone >/dev/null 2>&1 || { echo "required tool not found: rclone" >&2; exit 1; }
     rclone_bin=$(command -v rclone)
-    : "${OPENBAO_RCLONE_CONFIG:?set OPENBAO_RCLONE_CONFIG to the dedicated R2 rclone config}"
+    : "${OPENBAO_RCLONE_CONFIG:?set OPENBAO_RCLONE_CONFIG to the NAS R2 rclone config}"
     "$rclone_bin" copyto --config "$OPENBAO_RCLONE_CONFIG" "r2:openbao/snapshots/$name" "$work/$name"
     ;;
   *) echo "mode must be local or r2" >&2; exit 2 ;;

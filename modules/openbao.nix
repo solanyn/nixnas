@@ -83,11 +83,6 @@ in
         default = "age1yq7xwc03yg7gp2ew9k3jehrz6ctlmuwsffypwvskvl27e26frqmqa5d7de";
         description = "Public age recipient; private identity must stay off-host.";
       };
-      backupRcloneConfig = lib.mkOption {
-        type = lib.types.str;
-        default = "/run/nixnas/rclone-openbao.conf";
-        description = "Dedicated R2 rclone config for the OpenBao bucket.";
-      };
       bucket = lib.mkOption {
         type = lib.types.str;
         default = "openbao";
@@ -190,7 +185,7 @@ in
       wants = [ "network-online.target" ];
       path = [ pkgs.rclone pkgs.coreutils pkgs.findutils pkgs.gnugrep ];
       environment = {
-        RCLONE_CONFIG = cfg.backup.backupRcloneConfig;
+        RCLONE_CONFIG = config.nixnas.backup.rcloneConfig;
         BACKUP_DIR = cfg.backupDir;
         BUCKET = cfg.backup.bucket;
         RETAIN = toString cfg.backup.retain;

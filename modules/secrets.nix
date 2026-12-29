@@ -15,9 +15,24 @@ in
           path = "nixnas/openbao-seal";
           services = [ "nixnas-secrets-env" ];
         };
+        openbaoBackupSecretId = {
+          reference = "op://nas/openbao/OPENBAO_BACKUP_APPROLE_SECRET_ID";
+          path = "nixnas/openbao-backup-secret-id";
+          services = [ "nixnas-secrets-env" ];
+        };
         cloudflareDnsToken = {
           reference = "op://nas/cloudflare/CLOUDFLARE_DNS_TOKEN";
           path = "nixnas/cloudflare-dns";
+          services = [ "nixnas-secrets-env" ];
+        };
+        cloudflareNasR2AccessKeyId = {
+          reference = "op://nas/cloudflare/CLOUDFLARE_NAS_AWS_ACCESS_KEY_ID";
+          path = "nixnas/cloudflare-r2-access-key-id";
+          services = [ "nixnas-secrets-env" ];
+        };
+        cloudflareNasR2SecretAccessKey = {
+          reference = "op://nas/cloudflare/CLOUDFLARE_NAS_AWS_SECRET_ACCESS_KEY";
+          path = "nixnas/cloudflare-r2-secret-access-key";
           services = [ "nixnas-secrets-env" ];
         };
         cloudflareTunnelToken = {
@@ -49,7 +64,19 @@ in
         install -d -m 0700 /run/nixnas
         umask 077
         printf 'OPENBAO_STATIC_SEAL_KEY=%s\n' "$(cat ${sp.openbaoStaticSealKey})" > /run/nixnas/openbao.env
+        install -m 0600 ${sp.openbaoBackupSecretId} /run/nixnas/openbao-backup.secret-id
         printf 'CF_DNS_API_TOKEN=%s\n' "$(cat ${sp.cloudflareDnsToken})" > /run/nixnas/acme.env
+        {
+          printf '[r2]\n'
+          printf 'type = s3\n'
+          printf 'provider = Cloudflare\n'
+          printf 'access_key_id = %s\n' "$(cat ${sp.cloudflareNasR2AccessKeyId})"
+          printf 'secret_access_key = %s\n' "$(cat ${sp.cloudflareNasR2SecretAccessKey})"
+          printf 'endpoint = %s\n' "https://25450dc0f239d4e727e3488cfb31b5c4.r2.cloudflarestorage.com"
+          printf 'region = auto\n'
+          printf 'acl = private\n'
+          printf 'no_check_bucket = true\n'
+        } > /run/nixnas/rclone.conf
         {
           printf 'ROOT_ACCESS_KEY=%s\n' "$(cat ${sp.versitygwRootAccessKey})"
           printf 'ROOT_SECRET_KEY=%s\n' "$(cat ${sp.versitygwRootSecretKey})"

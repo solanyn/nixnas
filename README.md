@@ -38,24 +38,29 @@ locally with `age`, and atomically renames the encrypted file into
 `/var/lib/nixnas/openbao-backups`. Local retention is five snapshots.
 
 A second timer copies encrypted snapshots to Cloudflare R2 bucket `openbao`
-under `snapshots/` with `rclone copyto --immutable` and a dedicated R2-only
-rclone config. After upload it prunes older timestamp-named objects down to the
-same five-snapshot limit; it refuses to prune if the latest local snapshot is
-not visible remotely or if the prefix contains unexpected object names. The
-bucket is declared in `opentofu/cloudflare`; never provision it by hand.
+under `snapshots/` with `rclone copyto --immutable`, using the same NAS R2
+rclone config as the dataset mirror jobs. After upload it prunes older
+timestamp-named objects down to the same five-snapshot limit; it refuses to
+prune if the latest local snapshot is not visible remotely or if the prefix
+contains unexpected object names. The bucket is declared in
+`opentofu/cloudflare`; never provision it by hand.
 
 Required NAS 1Password vault (`nas`) material:
 
 - `openbao/OPENBAO_STATIC_SEAL_KEY` — unchanged existing static seal key.
 - `openbao/OPENBAO_BACKUP_APPROLE_SECRET_ID` — NAS-only AppRole SecretID.
-- `rclone/OPENBAO_R2_CONFIG` — dedicated R2 rclone config for this bucket and
-  prefix. Do not reuse the general NAS mirror config.
+- `cloudflare/CLOUDFLARE_NAS_AWS_ACCESS_KEY_ID` and
+  `cloudflare/CLOUDFLARE_NAS_AWS_SECRET_ACCESS_KEY` — existing NAS R2
+  credentials, templated into `/run/nixnas/rclone.conf`; no separate rclone
+  config field is needed.
 
-The NAS materialises these through opnix into `/run/nixnas`. Do not deploy
-until the fields exist, the SecretID authenticates from the NAS source address
-and the R2 credential can write and prune only the intended bucket/prefix. Keep
-the VPS OpenBao and its working backup path until NAS upload and restore have
-both been rehearsed.
+The NAS materialises these through opnix into `/run/nixnas`. The NAS R2
+credential is shared with the mirror jobs; the upload script restricts its own
+writes and pruning to `openbao/snapshots/`. Do not deploy until the fields
+exist, the SecretID authenticates from the NAS source address and the generated
+rclone config can write and prune the intended bucket and prefix. Keep the VPS
+OpenBao and its working backup path until NAS upload and restore have both been
+rehearsed.
 
 ### Verifying and restoring
 
@@ -82,9 +87,8 @@ appliance needs — never cluster material.
 |---|---|---|
 | `openbao` | `OPENBAO_STATIC_SEAL_KEY` | `/run/nixnas/openbao.env` |
 | `openbao` | `OPENBAO_BACKUP_APPROLE_SECRET_ID` | `/run/nixnas/openbao-backup.secret-id` |
-| `rclone` | `RCLONE_CONFIG_R2` | `/run/nixnas/rclone.conf` |
-| `rclone` | `OPENBAO_R2_CONFIG` | `/run/nixnas/rclone-openbao.conf` |
 | `cloudflare` | `CLOUDFLARE_DNS_TOKEN` | `/run/nixnas/acme.env` (`CF_DNS_API_TOKEN`, lego DNS-01) |
+| `cloudflare` | `CLOUDFLARE_NAS_AWS_ACCESS_KEY_ID`, `CLOUDFLARE_NAS_AWS_SECRET_ACCESS_KEY` | `/run/nixnas/rclone.conf` (R2 template) |
 | `cloudflare` | `CLOUDFLARE_TUNNEL_TOKEN` | configuration for `cloudflared-tunnel-nixnas` |
 | `versitygw` | `VERSITYGW_ROOT_ACCESS_KEY`, `VERSITYGW_ROOT_SECRET_KEY` | `/run/nixnas/versitygw.env` |
 

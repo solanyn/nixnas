@@ -367,10 +367,9 @@ in
   nixnas.openbao = {
     enable = true;
     backup = {
-      # Enable after the NAS 1Password fields exist and the AppRole SecretID
-      # is verified.
+      # Enable after the AppRole CIDR change is applied and the SecretID is
+      # verified from the NAS.
       enable = false;
-      backupRcloneConfig = "/run/nixnas/rclone-openbao.conf";
       bucket = "openbao";
     };
   };
