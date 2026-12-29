@@ -19,6 +19,7 @@ let
       pkgs.coreutils
       pkgs.findutils
       pkgs.gnugrep
+      pkgs.bash
     ];
     text = builtins.readFile ../scripts/openbao_backup.sh;
   };
@@ -164,7 +165,15 @@ in
       description = "OpenBao Raft snapshot -> age -> ${cfg.backupDir}";
       after = [ "openbao.service" ];
       requires = [ "openbao.service" ];
-      path = [ pkgs.openbao pkgs.age pkgs.jq pkgs.coreutils pkgs.findutils pkgs.gnugrep ];
+      path = [
+        pkgs.openbao
+        pkgs.age
+        pkgs.jq
+        pkgs.coreutils
+        pkgs.findutils
+        pkgs.gnugrep
+        pkgs.bash
+      ];
       environment = {
         BAO_ADDR = "http://${cfg.listenAddress}";
         BAO_ROLE_ID = cfg.backup.roleId;
