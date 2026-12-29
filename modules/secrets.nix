@@ -26,13 +26,18 @@ in
           services = [ "nixnas-secrets-env" ];
         };
         cloudflareNasR2AccessKeyId = {
-          reference = "op://nas/cloudflare/CLOUDFLARE_NAS_AWS_ACCESS_KEY_ID";
+          reference = "op://nas/cloudflare/AWS_ACCESS_KEY_ID";
           path = "nixnas/cloudflare-r2-access-key-id";
           services = [ "nixnas-secrets-env" ];
         };
         cloudflareNasR2SecretAccessKey = {
-          reference = "op://nas/cloudflare/CLOUDFLARE_NAS_AWS_SECRET_ACCESS_KEY";
+          reference = "op://nas/cloudflare/AWS_SECRET_ACCESS_KEY";
           path = "nixnas/cloudflare-r2-secret-access-key";
+          services = [ "nixnas-secrets-env" ];
+        };
+        cloudflareR2ApiEndpoint = {
+          reference = "op://nas/cloudflare/CLOUDFLARE_R2_API_ENDPOINT";
+          path = "nixnas/cloudflare-r2-endpoint";
           services = [ "nixnas-secrets-env" ];
         };
         cloudflareTunnelToken = {
@@ -72,7 +77,7 @@ in
           printf 'provider = Cloudflare\n'
           printf 'access_key_id = %s\n' "$(cat ${sp.cloudflareNasR2AccessKeyId})"
           printf 'secret_access_key = %s\n' "$(cat ${sp.cloudflareNasR2SecretAccessKey})"
-          printf 'endpoint = %s\n' "https://25450dc0f239d4e727e3488cfb31b5c4.r2.cloudflarestorage.com"
+          printf 'endpoint = %s\n' "$(cat ${sp.cloudflareR2ApiEndpoint})"
           printf 'region = auto\n'
           printf 'acl = private\n'
           printf 'no_check_bucket = true\n'
