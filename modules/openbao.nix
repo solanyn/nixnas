@@ -19,6 +19,7 @@ let
       pkgs.coreutils
       pkgs.findutils
       pkgs.gnugrep
+      pkgs.gawk
       pkgs.bash
     ];
     text = builtins.readFile ../scripts/openbao_backup.sh;
@@ -172,6 +173,7 @@ in
         pkgs.coreutils
         pkgs.findutils
         pkgs.gnugrep
+        pkgs.gawk
         pkgs.bash
       ];
       environment = {
