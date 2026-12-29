@@ -24,14 +24,13 @@ let
   };
   shipBackupScript = pkgs.writeShellApplication {
     name = "nixnas-openbao-backup-ship";
-    runtimeInputs = [ pkgs.rclone ];
-    text = ''
-      set -euo pipefail
-      while IFS= read -r -d "" snapshot; do
-        relative="''${snapshot#${cfg.backupDir}/}"
-        rclone copyto --immutable --config ${lib.escapeShellArg cfg.backup.backupRcloneConfig} "$snapshot" "r2:${cfg.backup.bucket}/snapshots/$relative"
-      done < <(find ${lib.escapeShellArg cfg.backupDir} -maxdepth 1 -type f -name 'openbao-*.snapshot.age' -print0)
-    '';
+    runtimeInputs = [
+      pkgs.rclone
+      pkgs.coreutils
+      pkgs.findutils
+      pkgs.gnugrep
+    ];
+    text = builtins.readFile ../scripts/openbao_ship.sh;
   };
 in
 {
@@ -189,8 +188,13 @@ in
       description = "Ship encrypted OpenBao snapshots to R2 ${cfg.backup.bucket}/snapshots";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
-      path = [ pkgs.rclone ];
-      environment.RCLONE_CONFIG = cfg.backup.backupRcloneConfig;
+      path = [ pkgs.rclone pkgs.coreutils pkgs.findutils pkgs.gnugrep ];
+      environment = {
+        RCLONE_CONFIG = cfg.backup.backupRcloneConfig;
+        BACKUP_DIR = cfg.backupDir;
+        BUCKET = cfg.backup.bucket;
+        RETAIN = toString cfg.backup.retain;
+      };
       serviceConfig = {
         Type = "oneshot";
         UMask = "0077";

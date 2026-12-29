@@ -2,29 +2,93 @@
 
 Declarative NixOS appliance replacing TrueNAS SCALE on `nas` (192.168.42.9).
 
-The NAS's off-host storage is Cloudflare R2, not Backblaze. OpenBao backups
-should use the existing `openbao` R2 bucket and a prefix reserved for encrypted
-snapshots. Confirm the bucket is present in the Cloudflare OpenTofu root before
-relying on it; never provision the bucket by hand.
+## Layout
+
+- `flake.nix` — `nixosConfigurations.nas` (x86_64-linux) + `nixnas-ctl` package
+- `hosts/nas/` — the host: identity/network, users, dataset manifest, shares,
+  snapshot retention, backup jobs, app toggles
+- `modules/datasets.nix` — declarative ZFS datasets; existing datasets are
+  **asserted** (fail closed on drift), `create = true` is the only way nixnas
+  creates anything
+- `modules/shares.nix` — NFS exports + Samba shares from one manifest
+- `modules/snapshots.nix` + `scripts/snapshots.py` — own snapshot manager
+  (`nixnas_h_*` / `_d_` / `_w_` / `_m_` names, count retention)
+- `modules/backup.nix` — rclone mirror timers (ex-Cloud Sync)
+- `modules/versitygw.nix` — VersityGW OCI unit + bucket dir manifest
+- `modules/apps.nix` — traefik, tailscale, fluent-bit, node/smartctl exporters
+  (native modules) and zot (pinned OCI unit)
+- `modules/maintenance.nix` — ZFS scrub, smartd schedule
+- `packages/nixnas-ctl.nix` + `scripts/nixnas_ctl.py` — operator CLI
+
+## Adding a dataset or a bucket
+
+```
+nixnas-ctl dataset add world/newthing --prop compression=lz4 --prop atime=off
+nixnas-ctl bucket add newbucket
+```
+
+Both act immediately and print the exact snippet to commit into
+`hosts/nas/default.nix` so the next `nixos-rebuild switch` stays in sync.
+
+## OpenBao backups
+
+The NAS backs up its own OpenBao Raft data. Each run logs in with the
+snapshot-only `openbao-backup` AppRole, saves a Raft snapshot, encrypts it
+locally with `age`, and atomically renames the encrypted file into
+`/var/lib/nixnas/openbao-backups`. Local retention is five snapshots.
+
+A second timer copies encrypted snapshots to Cloudflare R2 bucket `openbao`
+under `snapshots/` with `rclone copyto --immutable` and a dedicated R2-only
+rclone config. After upload it prunes older timestamp-named objects down to the
+same five-snapshot limit; it refuses to prune if the latest local snapshot is
+not visible remotely or if the prefix contains unexpected object names. The
+bucket is declared in `opentofu/cloudflare`; never provision it by hand.
+
+Required NAS 1Password vault (`nas`) material:
+
+- `openbao/OPENBAO_STATIC_SEAL_KEY` — unchanged existing static seal key.
+- `openbao/OPENBAO_BACKUP_APPROLE_SECRET_ID` — NAS-only AppRole SecretID.
+- `rclone/OPENBAO_R2_CONFIG` — dedicated R2 rclone config for this bucket and
+  prefix. Do not reuse the general NAS mirror config.
+
+The NAS materialises these through opnix into `/run/nixnas`. Do not deploy
+until the fields exist, the SecretID authenticates from the NAS source address
+and the R2 credential can write and prune only the intended bucket/prefix. Keep
+the VPS OpenBao and its working backup path until NAS upload and restore have
+both been rehearsed.
+
+### Verifying and restoring
+
+`mise run openbao:backup:list` lists local encrypted snapshots.
+`mise run openbao:backup:restore-local <snapshot>` and
+`mise run openbao:backup:restore-r2 <snapshot>` download, decrypt and restore
+the snapshot into a disposable local Raft instance to prove it is usable. They
+do not modify any running OpenBao.
+
+Applying a snapshot is a separate, destructive recovery operation. Stop client
+traffic and backup timers, preserve the existing Raft data directory, then run
+`scripts/openbao_restore.sh local|r2 <snapshot> --restore --offline --confirm <snapshot>`
+with an explicit `BAO_ADDR` and `BAO_TOKEN_FILE`. Production addresses also
+need `--allow-production`. Use `--force` only for an independently initialized
+target whose seal material matches the snapshot.
 
 ## Runtime secrets
 
-The NAS reads service secrets from its `nas` 1Password vault through opnix.
-OpenBao keeps the existing static seal key across the host move. The backup
-job gets a short-lived snapshot-only AppRole token, snapshots Raft, encrypts
-locally with age and uploads only the encrypted file to R2. Use a dedicated
-R2-only access key/config for this backup rather than a Backblaze credential
-or the general NAS mirror key.
+Source: 1Password vault **`nas`** via opnix (`op://nas/<item>/<FIELD>`), token set
+once on the host with `sudo opnix token set`. The vault holds only what the
+appliance needs — never cluster material.
 
-Required NAS vault material:
+| 1Password | Field | Materialised as |
+|---|---|---|
+| `openbao` | `OPENBAO_STATIC_SEAL_KEY` | `/run/nixnas/openbao.env` |
+| `openbao` | `OPENBAO_BACKUP_APPROLE_SECRET_ID` | `/run/nixnas/openbao-backup.secret-id` |
+| `rclone` | `RCLONE_CONFIG_R2` | `/run/nixnas/rclone.conf` |
+| `rclone` | `OPENBAO_R2_CONFIG` | `/run/nixnas/rclone-openbao.conf` |
+| `cloudflare` | `CLOUDFLARE_DNS_TOKEN` | `/run/nixnas/acme.env` (`CF_DNS_API_TOKEN`, lego DNS-01) |
+| `cloudflare` | `CLOUDFLARE_TUNNEL_TOKEN` | configuration for `cloudflared-tunnel-nixnas` |
+| `versitygw` | `VERSITYGW_ROOT_ACCESS_KEY`, `VERSITYGW_ROOT_SECRET_KEY` | `/run/nixnas/versitygw.env` |
 
-- `openbao/OPENBAO_BACKUP_APPROLE_SECRET_ID` — NAS-only AppRole SecretID.
-- R2 S3-compatible Access Key ID and Secret Access Key, scoped to the OpenBao
-  bucket/prefix, stored in the `nas` vault's rclone item/config.
-
-Do not deploy until the exact 1Password fields exist, the SecretID authenticates
-from the NAS path, and the R2 credential is checked. Keep VPS OpenBao and its
-working backup path until NAS upload and restore have both been rehearsed.
+SMB passwords are set on the host with `smbpasswd -a andrew` (never in Git).
 
 ## Build / evaluate
 

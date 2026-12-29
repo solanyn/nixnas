@@ -31,12 +31,12 @@ description = "List local OpenBao backup snapshots without decrypting them"
 run = '''ssh "${NIXNAS_SSH_HOST:-andrew@192.168.42.9}" 'sudo find /var/lib/nixnas/openbao-backups -maxdepth 1 -type f -name "openbao-*.snapshot.age" -printf "%f %s bytes\\n" | sort -r' '''
 
 [tasks."openbao:backup:restore-local"]
-description = "Decrypt and restore a named local OpenBao backup (destructive to live Raft data)"
+description = "Download, decrypt and verify a named local OpenBao backup (read-only; does not restore)"
 usage = 'arg "<snapshot>"'
 run = "scripts/openbao_restore.sh local $usage_snapshot"
 
 [tasks."openbao:backup:restore-r2"]
-description = "Download, decrypt and restore a named R2 OpenBao backup (destructive to live Raft data)"
+description = "Download, decrypt and verify a named R2 OpenBao backup (read-only; does not restore)"
 usage = 'arg "<snapshot>"'
 run = "scripts/openbao_restore.sh r2 $usage_snapshot"
 
