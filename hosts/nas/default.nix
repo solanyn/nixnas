@@ -370,7 +370,6 @@ in
       enable = true;
       backupRcloneConfig = "/run/nixnas/rclone-openbao.conf";
       bucket = "openbao";
-      prefix = "snapshots";
     };
   };
   nixnas.apps = {
