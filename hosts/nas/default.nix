@@ -114,9 +114,21 @@ in
     group = "homelab";
     extraGroups = [ "wheel" ];
     home = "/mnt/world/users/andrew/andrew";
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJmLeED0vULl2cOz9pKhxXSBhl8PGY2KnXmqFtrgqYO/"
-    ];
+    openssh = {
+      authorizedKeys.keys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJmLeED0vULl2cOz9pKhxXSBhl8PGY2KnXmqFtrgqYO/"
+      ];
+      authorizedPrincipalsFile = "/etc/ssh/auth_principals/%u";
+    };
+  };
+
+  environment.etc."ssh/ssh_ca_user.pub" = {
+    source = ./ssh_ca_user.pub;
+    mode = "0644";
+  };
+  environment.etc."ssh/auth_principals/andrew" = {
+    text = "andrew@nas\n";
+    mode = "0644";
   };
 
   # truenas_admin (950), builtin_administrators/users, apps (568) are gone.
@@ -128,8 +140,7 @@ in
       PermitRootLogin = "no";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
-      # TODO: add TrustedUserCAKeys once the CA public key is placed at
-      # /etc/ssh/ssh_ca_user.pub (not present on the old NAS, so not assumed).
+      TrustedUserCAKeys = "/etc/ssh/ssh_ca_user.pub";
     };
   };
 
