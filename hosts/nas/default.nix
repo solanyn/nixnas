@@ -245,8 +245,6 @@ in
         mountpoint = "/mnt/world/users/andrew";
       };
     };
-    # Old TrueNAS app datasets (world/.system*, world/ix-apps*, world/doco-cd)
-    # are retired with the migration and intentionally not managed here.
   };
 
   ### Shares ##############################################################

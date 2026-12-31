@@ -126,30 +126,9 @@ in
         };
       };
     };
-    systemd.services.nixnas-openbao-import = {
-      description = "Seed OpenBao Raft data from the legacy TrueNAS path";
-      wantedBy = [ "multi-user.target" ];
-      before = [ "openbao.service" ];
-      requires = [ "nixnas-datasets.service" ];
-      path = [ pkgs.coreutils ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-      };
-      script = ''
-        set -eu
-        old=/mnt/world/doco-cd/openbao/data
-        if [ ! -e "${cfg.dataDir}/raft/raft.db" ] && [ -f "$old/raft/raft.db" ]; then
-          install -d -m 0700 -o openbao -g openbao "${cfg.dataDir}"
-          cp -a "$old/." "${cfg.dataDir}/"
-          chown -R openbao:openbao "${cfg.dataDir}"
-          echo "Imported OpenBao Raft data from $old"
-        fi
-      '';
-    };
     systemd.services.openbao = {
-      after = [ "nixnas-datasets.service" "nixnas-openbao-import.service" ];
-      requires = [ "nixnas-datasets.service" "nixnas-openbao-import.service" ];
+      after = [ "nixnas-datasets.service" ];
+      requires = [ "nixnas-datasets.service" ];
       serviceConfig = {
         DynamicUser = lib.mkForce false;
         EnvironmentFile = cfg.envFile;
