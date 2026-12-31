@@ -1,4 +1,4 @@
-# nixnas — operator tasks (run from the Mac mini / a checkout with nix + ssh).
+# nixnas — operator tasks (run from the Mac mini or Linux builder).
 
 # Evaluate the NAS system drvPath without building (fast sanity check).
 [tasks.eval]
@@ -25,6 +25,20 @@ run = "nix shell nixpkgs#nixfmt -c nixfmt --check --strict $(git ls-files '*.nix
 [tasks.deploy]
 description = "Switch the NAS to this checkout over SSH (nixos-rebuild --target-host)"
 run = "nixos-rebuild switch --flake .#nas --target-host andrew@nas.internal --use-remote-sudo"
+
+[tasks."openbao:backup:list"]
+description = "List local OpenBao backup snapshots without decrypting them"
+run = '''ssh "${NIXNAS_SSH_HOST:-andrew@192.168.42.9}" 'sudo find /var/lib/nixnas/openbao-backups -maxdepth 1 -type f -name "openbao-*.snapshot.age" -printf "%f %s bytes\\n" | sort -r' '''
+
+[tasks."openbao:backup:restore-local"]
+description = "Download, decrypt and verify a named local OpenBao backup (read-only; does not restore)"
+usage = 'arg "<snapshot>"'
+run = "scripts/openbao_restore.sh local $usage_snapshot"
+
+[tasks."openbao:backup:restore-r2"]
+description = "Download, decrypt and verify a named R2 OpenBao backup (read-only; does not restore)"
+usage = 'arg "<snapshot>"'
+run = "scripts/openbao_restore.sh r2 $usage_snapshot"
 
 # List/diff tasks live in .mise/tasks/{dataset,bucket}/ and only read the NAS.
 # Mutations go through `mise run deploy` (NixOS), or `mise run dataset:apply`.

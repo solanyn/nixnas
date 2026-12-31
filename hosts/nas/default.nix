@@ -114,11 +114,18 @@ in
     group = "homelab";
     extraGroups = [ "wheel" ];
     home = "/mnt/world/users/andrew/andrew";
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJmLeED0vULl2cOz9pKhxXSBhl8PGY2KnXmqFtrgqYO/"
-    ];
+    openssh = {
+      authorizedKeys.keys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJmLeED0vULl2cOz9pKhxXSBhl8PGY2KnXmqFtrgqYO/"
+      ];
+      authorizedPrincipals = [ "andrew@nas" ];
+    };
   };
 
+  environment.etc."ssh/ssh_ca_user.pub" = {
+    source = ./ssh_ca_user.pub;
+    mode = "0644";
+  };
   # truenas_admin (950), builtin_administrators/users, apps (568) are gone.
   security.sudo.wheelNeedsPassword = false;
 
@@ -128,8 +135,7 @@ in
       PermitRootLogin = "no";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
-      # TODO: add TrustedUserCAKeys once the CA public key is placed at
-      # /etc/ssh/ssh_ca_user.pub (not present on the old NAS, so not assumed).
+      TrustedUserCAKeys = "/etc/ssh/ssh_ca_user.pub";
     };
   };
 
@@ -201,15 +207,6 @@ in
         mountpoint = "/mnt/world/photos";
       };
     };
-    "world/kopiur" = {
-      create = false;
-      properties = zprops {
-        acltype = "nfsv4";
-        aclmode = "passthrough";
-        aclinherit = "passthrough";
-        mountpoint = "/mnt/world/kopiur";
-      };
-    };
     "world/versitygw" = {
       create = false;
       properties = zprops {
@@ -262,7 +259,6 @@ in
       "/mnt/world/kubernetes" = nfsExport;
       "/mnt/world/photos" = nfsExport;
       "/mnt/world/lake" = nfsExport;
-      "/mnt/world/kopiur" = nfsExport;
       "/mnt/world/versitygw" = nfsExport;
       "/mnt/world/backups" = nfsExport;
       "/mnt/world/opencloud" = nfsExport;
@@ -334,6 +330,7 @@ in
   };
 
   nixnas.backup = {
+    rcloneConfig = "/run/nixnas/rclone.conf";
     jobs = {
       kopiur = {
         source = "/mnt/world/versitygw/data/kopiur";
@@ -368,13 +365,6 @@ in
           ".DS_Store"
         ];
       };
-      # OpenBao Raft snapshot dumps (already age-encrypted) -> R2
-      openbao = {
-        source = "/var/lib/nixnas/openbao-backups";
-        remote = "r2";
-        bucket = "openbao";
-        onCalendar = "*-*-* 03:40:00";
-      };
     };
   };
 
@@ -382,9 +372,12 @@ in
 
   nixnas.openbao = {
     enable = true;
-    backup.enable = true;
+    backup = {
+      # AppRole CIDR/policy applied and the NAS SecretID verified.
+      enable = true;
+      bucket = "openbao";
+    };
   };
-
   nixnas.apps = {
     envoy.enable = true;
     envoy.vhosts."bao.goyangi.io" = {

@@ -1,8 +1,5 @@
 # nixnas.openbao — OpenBao (native NixOS service) on the appliance.
-#
-# Backups: a timer takes a Raft snapshot, seals it with age and drops it in
-# BACKUP_DIR on the root disk. A normal nixnas.backup job (rclone sync) then
-# ships that directory offsite. No Doco-CD, no container, no tailnet IPs.
+# Backups use a Raft snapshot encrypted with age and copied to R2.
 {
   config,
   lib,
@@ -13,51 +10,66 @@
 let
   cfg = config.nixnas.openbao;
 
-  backupScript = pkgs.writeTextFile {
-    name = "nixnas-openbao-backup.sh";
+  backupScript = pkgs.writeShellApplication {
+    name = "nixnas-openbao-backup";
+    runtimeInputs = [
+      pkgs.openbao
+      pkgs.age
+      pkgs.jq
+      pkgs.coreutils
+      pkgs.findutils
+      pkgs.gnugrep
+      pkgs.gawk
+      pkgs.bash
+    ];
     text = builtins.readFile ../scripts/openbao_backup.sh;
+  };
+  shipBackupScript = pkgs.writeShellApplication {
+    name = "nixnas-openbao-backup-ship";
+    runtimeInputs = [
+      pkgs.rclone
+      pkgs.coreutils
+      pkgs.findutils
+      pkgs.gnugrep
+    ];
+    text = builtins.readFile ../scripts/openbao_ship.sh;
   };
 in
 {
   options.nixnas.openbao = {
     enable = lib.mkEnableOption "OpenBao on nixnas";
-
     listenAddress = lib.mkOption {
       type = lib.types.str;
       default = "192.168.42.9:8200";
       description = "Local (LAN) listen address. Config uses local IPs only.";
     };
-
     apiAddr = lib.mkOption {
       type = lib.types.str;
       default = "https://bao.goyangi.io";
     };
-
     dataDir = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/openbao/data";
     };
-
     backupDir = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/nixnas/openbao-backups";
+      description = "Local staging directory for encrypted Raft snapshots.";
     };
-
     envFile = lib.mkOption {
       type = lib.types.str;
       default = "/run/nixnas/openbao.env";
       description = "Runtime env file holding OPENBAO_STATIC_SEAL_KEY.";
     };
-
     backup = {
-      enable = lib.mkEnableOption "scheduled age-encrypted Raft snapshot into backupDir";
+      enable = lib.mkEnableOption "scheduled OpenBao backup";
       onCalendar = lib.mkOption {
         type = lib.types.str;
         default = "*-*-* 03:17:00";
       };
       retain = lib.mkOption {
         type = lib.types.ints.positive;
-        default = 14;
+        default = 5;
       };
       roleId = lib.mkOption {
         type = lib.types.str;
@@ -71,18 +83,26 @@ in
       ageRecipient = lib.mkOption {
         type = lib.types.str;
         default = "age1yq7xwc03yg7gp2ew9k3jehrz6ctlmuwsffypwvskvl27e26frqmqa5d7de";
+        description = "Public age recipient; private identity must stay off-host.";
+      };
+      bucket = lib.mkOption {
+        type = lib.types.str;
+        default = "openbao";
+        description = "Existing OpenTofu-managed Cloudflare R2 bucket.";
+      };
+      shipOnCalendar = lib.mkOption {
+        type = lib.types.str;
+        default = "*-*-* 03:40:00";
+        description = "Time to copy already-created snapshots off-host.";
       };
     };
   };
-
   config = lib.mkIf cfg.enable {
-    # static service account (uid allocated by NixOS; chown data at cutover)
     users.groups.openbao = { };
     users.users.openbao = {
       isSystemUser = true;
       group = "openbao";
     };
-
     services.openbao = {
       enable = true;
       settings = {
@@ -91,10 +111,8 @@ in
         api_addr = cfg.apiAddr;
         cluster_addr = "http://127.0.0.1:8201";
         disable_mlock = true;
-
         storage.raft.path = cfg.dataDir;
         storage.raft.node_id = "nas-openbao-1";
-
         listener.nas = {
           type = "tcp";
           address = cfg.listenAddress;
@@ -102,14 +120,12 @@ in
           tls_disable = true;
           x_forwarded_for_authorized_addrs = "127.0.0.1/32,192.168.42.0/24,10.42.0.0/16,10.43.0.0/16,172.16.7.0/24";
         };
-
         seal.static = {
           current_key_id = "goyangi-v1";
           current_key = "env://OPENBAO_STATIC_SEAL_KEY";
         };
       };
     };
-
     systemd.services.nixnas-openbao-import = {
       description = "Seed OpenBao Raft data from the legacy TrueNAS path";
       wantedBy = [ "multi-user.target" ];
@@ -131,31 +147,21 @@ in
         fi
       '';
     };
-
     systemd.services.openbao = {
-      after = [
-        "nixnas-datasets.service"
-        "nixnas-openbao-import.service"
-      ];
-      requires = [
-        "nixnas-datasets.service"
-        "nixnas-openbao-import.service"
-      ];
+      after = [ "nixnas-datasets.service" "nixnas-openbao-import.service" ];
+      requires = [ "nixnas-datasets.service" "nixnas-openbao-import.service" ];
       serviceConfig = {
         DynamicUser = lib.mkForce false;
         EnvironmentFile = cfg.envFile;
         ReadWritePaths = [ (builtins.dirOf cfg.dataDir) ];
       };
     };
-
     systemd.tmpfiles.rules = [
       "d ${builtins.dirOf cfg.dataDir} 0700 openbao openbao -"
       "d ${cfg.dataDir} 0700 openbao openbao -"
+      "d ${cfg.backupDir} 0700 root root -"
     ];
-
     networking.firewall.allowedTCPPorts = [ 8200 ];
-
-    # --- backup: snapshot -> age -> dataset (cloud sync handled by nixnas.backup)
     systemd.services.nixnas-openbao-backup = lib.mkIf cfg.backup.enable {
       description = "OpenBao Raft snapshot -> age -> ${cfg.backupDir}";
       after = [ "openbao.service" ];
@@ -167,8 +173,11 @@ in
         pkgs.coreutils
         pkgs.findutils
         pkgs.gnugrep
+        pkgs.gawk
+        pkgs.bash
       ];
       environment = {
+        HOME = "/root";
         BAO_ADDR = "http://${cfg.listenAddress}";
         BAO_ROLE_ID = cfg.backup.roleId;
         BAO_SECRET_ID_FILE = cfg.backup.secretIdFile;
@@ -178,14 +187,38 @@ in
       };
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${pkgs.bash}/bin/bash ${backupScript}";
+        UMask = "0077";
+        ExecStart = "${backupScript}/bin/nixnas-openbao-backup";
       };
     };
-
+    systemd.services.nixnas-openbao-backup-ship = lib.mkIf cfg.backup.enable {
+      description = "Ship encrypted OpenBao snapshots to R2 ${cfg.backup.bucket}/snapshots";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      path = [ pkgs.rclone pkgs.coreutils pkgs.findutils pkgs.gnugrep ];
+      environment = {
+        RCLONE_CONFIG = config.nixnas.backup.rcloneConfig;
+        BACKUP_DIR = cfg.backupDir;
+        BUCKET = cfg.backup.bucket;
+        RETAIN = toString cfg.backup.retain;
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        UMask = "0077";
+        ExecStart = "${shipBackupScript}/bin/nixnas-openbao-backup-ship";
+      };
+    };
     systemd.timers.nixnas-openbao-backup = lib.mkIf cfg.backup.enable {
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnCalendar = cfg.backup.onCalendar;
+        Persistent = true;
+      };
+    };
+    systemd.timers.nixnas-openbao-backup-ship = lib.mkIf cfg.backup.enable {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = cfg.backup.shipOnCalendar;
         Persistent = true;
       };
     };

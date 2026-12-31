@@ -1,13 +1,4 @@
-# nixnas.secrets — 1Password is the NAS's own secret source (opnix, runtime).
-# Application secrets live in OpenBao; the NAS only uses 1Password for the
-# credentials its own services need to boot (seal key, DNS token, S3 root keys).
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-
+{ config, lib, ... }:
 let
   cfg = config.nixnas.secrets;
   sp = config.services.onepassword-secrets.secretPaths;
@@ -24,9 +15,29 @@ in
           path = "nixnas/openbao-seal";
           services = [ "nixnas-secrets-env" ];
         };
+        openbaoBackupSecretId = {
+          reference = "op://nas/openbao/OPENBAO_BACKUP_APPROLE_SECRET_ID";
+          path = "nixnas/openbao-backup-secret-id";
+          services = [ "nixnas-secrets-env" ];
+        };
         cloudflareDnsToken = {
           reference = "op://nas/cloudflare/CLOUDFLARE_DNS_TOKEN";
           path = "nixnas/cloudflare-dns";
+          services = [ "nixnas-secrets-env" ];
+        };
+        cloudflareNasR2AccessKeyId = {
+          reference = "op://nas/cloudflare/AWS_ACCESS_KEY_ID";
+          path = "nixnas/cloudflare-r2-access-key-id";
+          services = [ "nixnas-secrets-env" ];
+        };
+        cloudflareNasR2SecretAccessKey = {
+          reference = "op://nas/cloudflare/AWS_SECRET_ACCESS_KEY";
+          path = "nixnas/cloudflare-r2-secret-access-key";
+          services = [ "nixnas-secrets-env" ];
+        };
+        cloudflareR2ApiEndpoint = {
+          reference = "op://nas/cloudflare/CLOUDFLARE_R2_API_ENDPOINT";
+          path = "nixnas/cloudflare-r2-endpoint";
           services = [ "nixnas-secrets-env" ];
         };
         cloudflareTunnelToken = {
@@ -47,7 +58,6 @@ in
       };
     };
 
-    # Turn raw opnix secret files into the env files the services read.
     systemd.services.nixnas-secrets-env = {
       description = "Materialise nixnas env files from opnix (1Password) secrets";
       after = [ "opnix-secrets.service" ];
@@ -59,7 +69,19 @@ in
         install -d -m 0700 /run/nixnas
         umask 077
         printf 'OPENBAO_STATIC_SEAL_KEY=%s\n' "$(cat ${sp.openbaoStaticSealKey})" > /run/nixnas/openbao.env
+        install -m 0600 ${sp.openbaoBackupSecretId} /run/nixnas/openbao-backup.secret-id
         printf 'CF_DNS_API_TOKEN=%s\n' "$(cat ${sp.cloudflareDnsToken})" > /run/nixnas/acme.env
+        {
+          printf '[r2]\n'
+          printf 'type = s3\n'
+          printf 'provider = Cloudflare\n'
+          printf 'access_key_id = %s\n' "$(cat ${sp.cloudflareNasR2AccessKeyId})"
+          printf 'secret_access_key = %s\n' "$(cat ${sp.cloudflareNasR2SecretAccessKey})"
+          printf 'endpoint = %s\n' "$(cat ${sp.cloudflareR2ApiEndpoint})"
+          printf 'region = auto\n'
+          printf 'acl = private\n'
+          printf 'no_check_bucket = true\n'
+        } > /run/nixnas/rclone.conf
         {
           printf 'ROOT_ACCESS_KEY=%s\n' "$(cat ${sp.versitygwRootAccessKey})"
           printf 'ROOT_SECRET_KEY=%s\n' "$(cat ${sp.versitygwRootSecretKey})"
