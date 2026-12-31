@@ -40,22 +40,8 @@ description = "Download, decrypt and verify a named R2 OpenBao backup (read-only
 usage = 'arg "<snapshot>"'
 run = "scripts/openbao_restore.sh r2 $usage_snapshot"
 
-
-[tasks."dataset:add"]
-description = "Create a ZFS dataset on the NAS and print the manifest snippet to commit"
-usage = 'arg "<dataset>"'
-run = "ssh andrew@nas.internal -- sudo nixnas-ctl dataset add $usage_dataset"
-
-[tasks."dataset:list"]
-run = "ssh andrew@nas.internal -- sudo nixnas-ctl dataset list"
-
-[tasks."bucket:add"]
-description = "Ensure a VersityGW bucket directory exists on the NAS and print the manifest entry"
-usage = 'arg "<bucket>"'
-run = "ssh andrew@nas.internal -- sudo nixnas-ctl bucket add $usage_bucket"
-
-[tasks."bucket:list"]
-run = "ssh andrew@nas.internal -- sudo nixnas-ctl bucket list"
+# List/diff tasks live in .mise/tasks/{dataset,bucket}/ and only read the NAS.
+# Mutations go through `mise run deploy` (NixOS), or `mise run dataset:apply`.
 
 # --- containers -----------------------------------------------------------
 [tasks."container:ps"]

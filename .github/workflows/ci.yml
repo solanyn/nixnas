@@ -37,6 +37,14 @@ jobs:
           nix eval --json .#nixosConfigurations.nas.config.warnings | tee /tmp/warnings
           nix eval --json .#nixosConfigurations.nas.config.assertions \
             --apply 'a: map (x: x.message) (builtins.filter (x: !x.assertion) a)' | tee /tmp/assertions
+          test "$(cat /tmp/assertions)" = '[]'
+
+      - name: Check operator tasks
+        run: |
+          bash -n .mise/tasks/dataset/list .mise/tasks/dataset/apply \
+            .mise/tasks/bucket/list .mise/tasks/bucket/apply
+          python3 -m py_compile .mise/tasks/dataset/diff .mise/tasks/bucket/diff
+          mise tasks ls >/dev/null
 
       - name: Build system closure
         run: mise run build

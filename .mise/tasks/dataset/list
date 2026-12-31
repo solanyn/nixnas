@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="List live datasets in the NAS pool (read-only)"
+
+set -euo pipefail
+
+pool="$(nix eval --raw .#nixosConfigurations.nas.config.nixnas.pool)"
+exec ssh "${NIXNAS_SSH_HOST:-andrew@nas.internal}" -- \
+  zfs list -H -r -t filesystem -o name,used,avail,compression,mountpoint "$pool"

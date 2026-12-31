@@ -57,10 +57,6 @@
         ];
       };
 
-      packages = forAllSystems (pkgs: {
-        nixnas-ctl = pkgs.callPackage ./packages/nixnas-ctl.nix { };
-      });
-
       formatter = forAllSystems (pkgs: pkgs.nixfmt-rfc-style);
     };
 }
