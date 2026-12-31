@@ -268,6 +268,7 @@ in
         comment = "Time Machine";
         users = [ "andrew" ];
         timeMachine = true;
+        timeMachineMaxSize = "400G";
       };
       media = {
         path = "/mnt/world/media";
