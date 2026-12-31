@@ -118,7 +118,7 @@ in
       authorizedKeys.keys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJmLeED0vULl2cOz9pKhxXSBhl8PGY2KnXmqFtrgqYO/"
       ];
-      authorizedPrincipalsFile = "/etc/ssh/auth_principals/%u";
+      authorizedPrincipals = [ "andrew@nas" ];
     };
   };
 
@@ -126,11 +126,6 @@ in
     source = ./ssh_ca_user.pub;
     mode = "0644";
   };
-  environment.etc."ssh/auth_principals/andrew" = {
-    text = "andrew@nas\n";
-    mode = "0644";
-  };
-
   # truenas_admin (950), builtin_administrators/users, apps (568) are gone.
   security.sudo.wheelNeedsPassword = false;
 
