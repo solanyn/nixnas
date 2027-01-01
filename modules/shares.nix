@@ -26,7 +26,9 @@ let
       "read only" = lib.boolToString sh.readOnly;
       "create mask" = "0664";
       "directory mask" = "2775";
-      "vfs objects" = "fruit streams_xattr shadow_copy_zfs";
+      # shadow_copy_zfs is not shipped by nixpkgs samba 4.25 (it has
+      # shadow_copy2 only); an unknown vfs module fails every tree connect.
+      "vfs objects" = "fruit streams_xattr";
       "smbd max xattr size" = "2097152";
       "fruit:resource" = "stream";
       "fruit:metadata" = "stream";
