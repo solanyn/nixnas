@@ -16,6 +16,7 @@ let
     "smb"
     + lib.toUpper (builtins.substring 0 1 user)
     + builtins.substring 1 (builtins.stringLength user) user;
+  timeMachineShares = lib.attrNames (lib.filterAttrs (_: sh: sh.timeMachine) cfg.smb);
 
   smbShare =
     name: sh:
@@ -176,6 +177,42 @@ in
         global = sambaGlobal;
       }
       // lib.mapAttrs smbShare cfg.smb;
+    };
+
+    # Advertise Time Machine shares over mDNS so macOS lists the NAS in
+    # the Time Machine pane without tmutil. dkN=adVN must match the Samba
+    # share name, per the canonical Samba Time Machine recipe.
+    services.avahi = lib.mkIf (timeMachineShares != [ ]) {
+      enable = true;
+      openFirewall = true;
+      nssmdns4 = true;
+      publish = {
+        enable = true;
+        userServices = true;
+      };
+      extraServiceFiles.time-machine = ''
+        <?xml version="1.0" standalone='no'?>
+        <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+        <service-group>
+          <name replace-wildcards="yes">%h</name>
+          <service>
+            <type>_smb._tcp</type>
+            <port>445</port>
+          </service>
+          <service>
+            <type>_device-info._tcp</type>
+            <port>0</port>
+            <txt-record>model=TimeCapsule8,119</txt-record>
+          </service>
+          <service>
+            <type>_adisk._tcp</type>
+            ${lib.concatStringsSep "\n" (
+              lib.imap0 (i: name: ''<txt-record>dk${toString i}=adVN=${name},adVF=0x82</txt-record>'') timeMachineShares
+            )}
+            <txt-record>sys=waMa=0,adVF=0x100</txt-record>
+          </service>
+        </service-group>
+      '';
     };
 
     networking.firewall.allowedTCPPorts =
